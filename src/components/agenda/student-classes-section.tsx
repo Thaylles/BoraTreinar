@@ -4,7 +4,7 @@ import { loadAgenda } from "@/lib/agenda-server";
 import { WEEKDAYS } from "@/lib/schedule";
 import { deleteSchedule } from "@/app/personal/agenda/actions";
 import { OccurrenceList } from "./occurrence-list";
-import { ScheduleForm } from "./schedule-form";
+import { AddClassPanel } from "./add-class-panel";
 
 /** Seção "Aulas presenciais" na página do aluno (lado do Personal). */
 export async function StudentClassesSection({ studentId, meId }: { studentId: string; meId: string }) {
@@ -53,12 +53,7 @@ export async function StudentClassesSection({ studentId, meId }: { studentId: st
           <OccurrenceList occurrences={occurrences} today={today} managerId={meId} />
         </div>
       )}
-      <details className="rounded-3xl border border-border bg-surface p-4">
-        <summary className="cursor-pointer font-display font-bold">+ Agendar aula</summary>
-        <div className="mt-4">
-          <ScheduleForm studentId={studentId} today={today} />
-        </div>
-      </details>
+      <AddClassPanel studentId={studentId} today={today} />
     </section>
   );
 }

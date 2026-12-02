@@ -682,3 +682,24 @@ test("app Android: escolhe a release com o maior versionCode que tem .apk", asyn
   assert.equal(best?.sizeMb, 36);
   assert.equal(pickLatest([]), null);
 });
+
+test("roleta: passo de 1 kg no peso livre e 2,5 kg nas máquinas", async () => {
+  const { isFreeWeight, loadStep, loadOptions, repsOptions, nearestIndex } = await import("../wheel.ts");
+  assert.equal(isFreeWeight("Rosca direta com halteres"), true);
+  assert.equal(isFreeWeight("Supino reto com barra"), true);
+  assert.equal(isFreeWeight("Agachamento no Smith"), false);
+  assert.equal(isFreeWeight("Puxada na polia"), false);
+  assert.equal(isFreeWeight("Cadeira extensora"), false);
+  assert.equal(isFreeWeight("Leg press 45°"), false);
+  assert.equal(loadStep("Remada com halter"), 1);
+  assert.equal(loadStep("Remada baixa"), 2.5);
+  const machine = loadOptions(60, 2.5);
+  assert.deepEqual(machine.slice(0, 4), [0, 2.5, 5, 7.5]);
+  assert.ok(machine.includes(60));
+  assert.ok(loadOptions(61.3, 2.5).includes(61.3));
+  assert.deepEqual(loadOptions(12, 1).slice(10, 14), [10, 11, 12, 13]);
+  assert.equal(repsOptions(null).length, 61);
+  assert.equal(repsOptions(80).at(-1), 80);
+  assert.equal(nearestIndex(machine, 61), machine.indexOf(60));
+  assert.equal(nearestIndex(machine, null), 0);
+});

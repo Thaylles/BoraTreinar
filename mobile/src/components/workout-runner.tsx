@@ -14,6 +14,8 @@ import { suggestProgression } from "@/lib/progression";
 import type { SessionPayload } from "@/lib/outbox";
 import { cardioSetLine, type IntensityUnit } from "@/lib/cardio";
 import { guessBar, warmupSets } from "@/lib/plates";
+import { loadOptions, loadStep, repsOptions } from "@/lib/wheel";
+import { WheelPicker } from "./wheel-picker";
 import { cardioOnlyMinutes, sessionWindow } from "@/lib/session-window";
 import { EFFORT } from "@/lib/effort";
 import { bottleLabel, liters } from "@/lib/water";
@@ -43,7 +45,9 @@ type SetState = {
   level?: string;
   clock?: { total: number; endsAt?: number; left?: number; alarm?: string | null };
 };
-type ExerciseState = { rest: number; sets: SetState[]; swap?: { id: string; source: SwapSource; option?: SwapOption } };
+/** Aquecimento do exercício (fica no rascunho: sair e voltar não perde o que foi marcado). */
+type WarmupState = { status: "aberto" | "feito" | "pulado"; done: boolean[] };
+type ExerciseState = { rest: number; sets: SetState[]; swap?: { id: string; source: SwapSource; option?: SwapOption }; warmup?: WarmupState };
 type Draft = { v: 1; clientId: string; startedAt: string; exercises: ExerciseState[]; title?: string; href?: string };
 type Timer = { endsAt: number; total: number; exercise: number; alarm?: string | null } | null;
 type Summary = { duration: number; doneSets: number; volume: number; prs: string[]; offline: boolean; sessionId?: string };
@@ -89,7 +93,8 @@ function initialSets(ex: RunnerExercise): SetState[] {
       return { load: "0", reps: minutes == null ? "" : fmtNum(minutes), km: str(prev?.km), speed: str(prev?.speed), incline: str(prev?.incline), level: str(prev?.level), done: null };
     }
     const load = prev?.load ?? ex.suggestedLoad ?? (ex.equipment.is_bodyweight ? 0 : null);
-    const reps = ex.repsMin ?? prev?.reps ?? null;
+    // Repetições da última vez naquele exercício, série por série (12, 12, 10 → 12, 12, 10); sem histórico, a meta da ficha.
+    const reps = prev?.reps ?? ex.repsMin ?? null;
     return { load: load == null ? "" : fmtNum(load), reps: reps == null ? "" : String(reps), done: null };
   });
 }
@@ -425,6 +430,7 @@ export function WorkoutRunner({
               onAdd={() => addSet(ei)}
               onRemove={() => removeSet(ei)}
               onRest={(rest) => updateExercise(ei, { rest })}
+              onWarmup={(warmup) => updateExercise(ei, { warmup })}
               now={now}
               live={!backdate}
               onClock={(si, a) => (a === "start" ? startClock(ei, si) : a === "pause" ? pauseClock(ei, si) : stopClock(ei, si))}
@@ -557,6 +563,7 @@ function ExerciseCard({
   onAdd,
   onRemove,
   onRest,
+  onWarmup,
   onUseLoad,
   now,
   live,
@@ -573,6 +580,7 @@ function ExerciseCard({
   onAdd: () => void;
   onRemove: () => void;
   onRest: (rest: number) => void;
+  onWarmup: (w: WarmupState) => void;
   onUseLoad: (load: number) => void;
   now: number;
   live: boolean;
@@ -586,6 +594,11 @@ function ExerciseCard({
   const progression = suggestProgression({ lastSets: last?.sets ?? null, targetSets: exercise.targetSets, repsMin: exercise.repsMin, repsMax: exercise.repsMax, cardio: isCardio });
   const usingSuggestion = progression != null && state.sets.every((s) => s.done !== null || parseNum(s.load) === progression.to);
   const allDone = state.sets.every((s) => s.done !== null);
+  // Roleta aberta: segue a próxima série a fazer; a pessoa pode abrir outra ou fechar.
+  const [wheelPick, setWheelPick] = useState<number | null | undefined>(undefined);
+  const nextPending = state.sets.findIndex((s) => s.done === null);
+  const wheelAt = wheelPick === undefined ? (nextPending >= 0 ? nextPending : null) : wheelPick;
+  const step = loadStep(exercise.equipment.name);
 
   return (
     <View className={cn("rounded-3xl border bg-surface p-4", allDone ? "border-bandeira-500/60" : "border-border")}>
@@ -656,7 +669,7 @@ function ExerciseCard({
         </View>
       ) : null}
 
-      {!isCardio ? <WarmupPanel key={exercise.equipment.id} name={exercise.equipment.name} loads={state.sets.map((s) => parseNum(s.load))} /> : null}
+      {!isCardio ? <WarmupPanel key={exercise.equipment.id} name={exercise.equipment.name} loads={state.sets.map((s) => parseNum(s.load))} value={state.warmup} onChange={onWarmup} /> : null}
 
       {isCardio ? (
         <View className="mt-3 gap-2">
@@ -684,21 +697,55 @@ function ExerciseCard({
           </View>
           <View className="mt-1 gap-2">
             {state.sets.map((s, si) => (
-              <View
-                key={si}
-                className={cn(
-                  "flex-row items-center gap-2 rounded-2xl p-1",
-                  s.done === true && "bg-bandeira-50 dark:bg-bandeira-500/10",
-                  s.done === false && "bg-pitanga-100/60 dark:bg-pitanga-500/10",
-                )}
-              >
-                <Text className="w-7 text-center font-display font-bold text-muted">{si + 1}</Text>
-                <NumInput value={s.load} onChange={(v) => onSet(si, { load: v })} label={`Carga da série ${si + 1}`} />
-                <NumInput value={s.reps} onChange={(v) => onSet(si, { reps: v })} label={`Repetições da série ${si + 1}`} decimal={false} />
-                <View className="w-24 flex-row gap-1">
-                  <MarkButton done={s.done} value onPress={() => onMark(si, true)} label={`Série ${si + 1} feita`} />
-                  <MarkButton done={s.done} value={false} onPress={() => onMark(si, false)} label={`Série ${si + 1} não feita`} />
+              <View key={si}>
+                <View
+                  className={cn(
+                    "flex-row items-center gap-2 rounded-2xl border-2 border-transparent p-1",
+                    s.done === true && "bg-bandeira-50 dark:bg-bandeira-500/10",
+                    s.done === false && "bg-pitanga-100/60 dark:bg-pitanga-500/10",
+                    wheelAt === si && "border-bandeira-500/40",
+                  )}
+                >
+                  <Pressable
+                    onPress={() => setWheelPick(wheelAt === si ? null : si)}
+                    accessibilityLabel={`Roleta de carga e repetições da série ${si + 1}`}
+                    accessibilityState={{ expanded: wheelAt === si }}
+                    className="w-7 items-center rounded-lg py-2"
+                  >
+                    <Text className="font-display font-bold text-muted">{si + 1}</Text>
+                  </Pressable>
+                  <NumInput value={s.load} onChange={(v) => onSet(si, { load: v })} label={`Carga da série ${si + 1}`} />
+                  <NumInput value={s.reps} onChange={(v) => onSet(si, { reps: v })} label={`Repetições da série ${si + 1}`} decimal={false} />
+                  <View className="w-24 flex-row gap-1">
+                    <MarkButton
+                      done={s.done}
+                      value
+                      onPress={() => {
+                        setWheelPick(undefined);
+                        onMark(si, true);
+                      }}
+                      label={`Série ${si + 1} feita`}
+                    />
+                    <MarkButton
+                      done={s.done}
+                      value={false}
+                      onPress={() => {
+                        setWheelPick(undefined);
+                        onMark(si, false);
+                      }}
+                      label={`Série ${si + 1} não feita`}
+                    />
+                  </View>
                 </View>
+                {wheelAt === si ? (
+                  <SetWheels
+                    set={s}
+                    prev={last?.sets[si] ?? last?.sets[last.sets.length - 1] ?? null}
+                    step={step}
+                    target={exercise.repsMin != null ? `${exercise.repsMin}${exercise.repsMax && exercise.repsMax !== exercise.repsMin ? `–${exercise.repsMax}` : ""}` : null}
+                    onChange={(patch) => onSet(si, patch)}
+                  />
+                ) : null}
               </View>
             ))}
           </View>
@@ -728,6 +775,32 @@ function ExerciseCard({
           </Pressable>
         </View>
       </View>
+    </View>
+  );
+}
+
+/** Roleta da série aberta: carga (passo do equipamento) e repetições, como nos apps de academia. */
+function SetWheels({ set, prev, step, target, onChange }: { set: SetState; prev: { load: number; reps: number | null } | null; step: number; target: string | null; onChange: (patch: Partial<SetState>) => void }) {
+  const load = set.load.trim() === "" ? null : parseNum(set.load);
+  const reps = set.reps.trim() === "" ? null : Number.parseInt(set.reps, 10);
+  return (
+    <View className="mt-1 rounded-2xl border border-border bg-background p-2">
+      <View className="flex-row">
+        <Text className="flex-1 text-center text-[11px] font-semibold uppercase text-muted">Kg (± {String(step).replace(".", ",")})</Text>
+        <Text className="flex-1 text-center text-[11px] font-semibold uppercase text-muted">Reps</Text>
+      </View>
+      <View className="flex-row gap-2">
+        <View className="flex-1">
+          <WheelPicker label="Carga em kg" options={loadOptions(load, step)} value={load} onChange={(v) => onChange({ load: fmtNum(v) })} />
+        </View>
+        <View className="flex-1">
+          <WheelPicker label="Repetições" options={repsOptions(reps)} value={reps} onChange={(v) => onChange({ reps: String(v) })} />
+        </View>
+      </View>
+      <Text className="mt-1 text-center text-xs text-muted">
+        {prev ? `Última vez: ${fmtNum(prev.load)} kg × ${prev.reps ?? "—"}` : "Primeira vez neste exercício"}
+        {target ? ` · meta ${target}` : ""}
+      </Text>
     </View>
   );
 }
@@ -969,16 +1042,16 @@ function CardioSetRow({
   );
 }
 
-function WarmupPanel({ name, loads }: { name: string; loads: number[] }) {
-  const [status, setStatus] = useState<"aberto" | "feito" | "pulado">("aberto");
-  const [done, setDone] = useState<boolean[]>([]);
+function WarmupPanel({ name, loads, value, onChange }: { name: string; loads: number[]; value?: WarmupState; onChange: (w: WarmupState) => void }) {
+  const status = value?.status ?? "aberto";
+  const done = value?.done ?? [];
+  const setStatus = (s: WarmupState["status"]) => onChange({ status: s, done });
   const sets = warmupSets(Math.max(0, ...loads), guessBar(name));
   if (!sets.length) return null;
   function toggle(i: number) {
     tap();
     const next = sets.map((_, k) => (k === i ? !done[k] : !!done[k]));
-    setDone(next);
-    if (next.every(Boolean)) setStatus("feito");
+    onChange({ status: next.every(Boolean) ? "feito" : "aberto", done: next });
   }
   return (
     <View className="mt-3 rounded-2xl border border-dashed border-ipe-500/70 bg-ipe-100/40 p-3 dark:bg-ipe-500/10">
@@ -1015,10 +1088,7 @@ function WarmupPanel({ name, loads }: { name: string; loads: number[] }) {
         <View className="flex-row items-center justify-between gap-2">
           <Text className="text-sm text-muted">{status === "feito" ? "🔥 Aquecimento feito ✓" : "🔥 Aquecimento pulado"}</Text>
           <Pressable
-            onPress={() => {
-              setStatus("aberto");
-              setDone([]);
-            }}
+            onPress={() => onChange({ status: "aberto", done })}
             className="rounded-lg px-2 py-1"
           >
             <Text className="text-xs font-semibold text-muted">Mostrar</Text>

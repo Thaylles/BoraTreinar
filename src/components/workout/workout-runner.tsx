@@ -30,6 +30,8 @@ import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/cn";
 import { cardioSetLine, type IntensityUnit } from "@/lib/cardio";
 import { guessBar, warmupSets } from "@/lib/plates";
+import { loadOptions, loadStep, repsOptions } from "@/lib/wheel";
+import { WheelPicker } from "@/components/workout/wheel-picker";
 import { WaterQuickAdd } from "@/components/water/water-quick-add";
 import { cardioOnlyMinutes, sessionWindow } from "@/lib/session-window";
 
@@ -84,7 +86,9 @@ type SetState = {
 /** Treino esquecido: quando começou (ISO), quanto durou e o rótulo ("Ontem às 18:30"). */
 export type BackdateInfo = { startedAt: string; minutes: number; label: string };
 /** `swap`: exercício feito no lugar do da ficha (aparelho ocupado). */
-type ExerciseState = { rest: number; sets: SetState[]; swap?: { id: string; source: SwapSource; option?: SwapOption } };
+/** Aquecimento do exercício (fica no rascunho: sair e voltar não perde o que foi marcado). */
+type WarmupState = { status: "aberto" | "feito" | "pulado"; done: boolean[] };
+type ExerciseState = { rest: number; sets: SetState[]; swap?: { id: string; source: SwapSource; option?: SwapOption }; warmup?: WarmupState };
 /** title/href: para o aviso "treino em aberto" na tela inicial poder retomar. */
 type Draft = { v: 1; clientId: string; startedAt: string; exercises: ExerciseState[]; title?: string; href?: string };
 type Timer = { endsAt: number; total: number; exercise: number } | null;
@@ -137,7 +141,8 @@ function initialSets(ex: RunnerExercise): SetState[] {
           };
         }
         const load = prev?.load ?? ex.suggestedLoad ?? (ex.equipment.is_bodyweight ? 0 : null);
-        const reps = ex.repsMin ?? prev?.reps ?? null;
+        // Repetições da última vez naquele exercício, série por série (12, 12, 10 → 12, 12, 10); sem histórico, a meta da ficha.
+        const reps = prev?.reps ?? ex.repsMin ?? null;
         return { load: load == null ? "" : fmtNum(load), reps: reps == null ? "" : String(reps), done: null };
     });
 }
@@ -514,6 +519,7 @@ export function WorkoutRunner({
             onAdd={() => addSet(ei)}
             onRemove={() => removeSet(ei)}
             onRest={(rest) => updateExercise(ei, { rest })}
+            onWarmup={(warmup) => updateExercise(ei, { warmup })}
             now={now}
             live={!backdate}
             onClock={(si, action) => (action === "start" ? startClock(ei, si) : action === "pause" ? pauseClock(ei, si) : stopClock(ei, si))}
@@ -562,6 +568,7 @@ function ExerciseCard({
   onAdd,
   onRemove,
   onRest,
+  onWarmup,
   onUseLoad,
   now,
   live,
@@ -579,6 +586,7 @@ function ExerciseCard({
   onAdd: () => void;
   onRemove: () => void;
   onRest: (rest: number) => void;
+  onWarmup: (w: WarmupState) => void;
   onUseLoad: (load: number) => void;
   now: number;
   /** Treino acontecendo agora (no treino esquecido não há cronômetro). */
@@ -598,6 +606,11 @@ function ExerciseCard({
   const usingSuggestion = progression != null && state.sets.every((s) => s.done !== null || parseNum(s.load) === progression.to);
   const allDone = state.sets.every((s) => s.done !== null);
   const isCardio = exercise.equipment.muscle_group === "cardio";
+  // Roleta aberta: segue a próxima série a fazer; a pessoa pode abrir outra ou fechar.
+  const [wheelPick, setWheelPick] = useState<number | null | undefined>(undefined);
+  const nextPending = state.sets.findIndex((s) => s.done === null);
+  const wheelAt = wheelPick === undefined ? (nextPending >= 0 ? nextPending : null) : wheelPick;
+  const step = loadStep(exercise.equipment.name);
 
   return (
     <li className={cn("rounded-3xl border bg-surface p-4 transition", allDone ? "border-bandeira-500/60" : "border-border")}>
@@ -679,6 +692,8 @@ function ExerciseCard({
           key={exercise.equipment.id}
           name={exercise.equipment.name}
           loads={state.sets.map((s) => parseNum(s.load))}
+          value={state.warmup}
+          onChange={onWarmup}
         />
       )}
 
@@ -708,15 +723,24 @@ function ExerciseCard({
         </div>
         <ul className="mt-1 space-y-2">
           {state.sets.map((s, si) => (
-            <li
-              key={si}
+            <li key={si}>
+            <div
               className={cn(
                 "grid grid-cols-[1.75rem_1fr_1fr_5.5rem] items-center gap-2 rounded-2xl p-1 transition",
                 s.done === true && "bg-bandeira-50 dark:bg-bandeira-500/10",
                 s.done === false && "bg-pitanga-100/60 dark:bg-pitanga-500/10",
+                wheelAt === si && "ring-2 ring-bandeira-500/40",
               )}
             >
-              <span className="text-center font-display font-bold text-muted">{si + 1}</span>
+              <button
+                type="button"
+                onClick={() => setWheelPick(wheelAt === si ? null : si)}
+                aria-expanded={wheelAt === si}
+                aria-label={`Roleta de carga e repetições da série ${si + 1}`}
+                className="rounded-lg py-2 text-center font-display font-bold text-muted hover:bg-border/50"
+              >
+                {si + 1}
+              </button>
               <input
                 inputMode="decimal"
                 value={s.load}
@@ -736,7 +760,10 @@ function ExerciseCard({
               <div className="flex gap-1">
                 <button
                   type="button"
-                  onClick={() => onMark(si, true)}
+                  onClick={() => {
+                    setWheelPick(undefined);
+                    onMark(si, true);
+                  }}
                   aria-pressed={s.done === true}
                   aria-label={`Série ${si + 1} feita`}
                   className={cn(
@@ -748,7 +775,10 @@ function ExerciseCard({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onMark(si, false)}
+                  onClick={() => {
+                    setWheelPick(undefined);
+                    onMark(si, false);
+                  }}
                   aria-pressed={s.done === false}
                   aria-label={`Série ${si + 1} não feita`}
                   className={cn(
@@ -759,6 +789,16 @@ function ExerciseCard({
                   <X className="size-5" aria-hidden />
                 </button>
               </div>
+            </div>
+            {wheelAt === si && (
+              <SetWheels
+                set={s}
+                prev={last?.sets[si] ?? last?.sets[last.sets.length - 1] ?? null}
+                step={step}
+                target={exercise.repsMin != null ? `${exercise.repsMin}${exercise.repsMax && exercise.repsMax !== exercise.repsMin ? `–${exercise.repsMax}` : ""}` : null}
+                onChange={(patch) => onSet(si, patch)}
+              />
+            )}
             </li>
           ))}
         </ul>
@@ -1026,10 +1066,11 @@ const fmtKg = (n: number) => `${fmtNum(n)} kg`;
 /**
  * Antes de cada exercício: até 2 séries de aquecimento (opcionais, não entram no registro).
  */
-function WarmupPanel({ name, loads }: { name: string; loads: number[] }) {
+function WarmupPanel({ name, loads, value, onChange }: { name: string; loads: number[]; value?: WarmupState; onChange: (w: WarmupState) => void }) {
   const bar = guessBar(name);
-  const [status, setStatus] = useState<"aberto" | "feito" | "pulado">("aberto");
-  const [done, setDone] = useState<boolean[]>([]);
+  const status = value?.status ?? "aberto";
+  const done = value?.done ?? [];
+  const setStatus = (s: WarmupState["status"]) => onChange({ status: s, done });
   const work = Math.max(0, ...loads);
   const sets = warmupSets(work, bar);
   // Sem aquecimento sugerido (carga leve), não mostra nada.
@@ -1037,8 +1078,7 @@ function WarmupPanel({ name, loads }: { name: string; loads: number[] }) {
 
   function toggle(i: number) {
     const next = sets.map((_, k) => (k === i ? !done[k] : !!done[k]));
-    setDone(next);
-    if (next.every(Boolean)) setStatus("feito");
+    onChange({ status: next.every(Boolean) ? "feito" : "aberto", done: next });
   }
 
   const open = status === "aberto";
@@ -1082,10 +1122,7 @@ function WarmupPanel({ name, loads }: { name: string; loads: number[] }) {
           </p>
           <button
             type="button"
-            onClick={() => {
-              setStatus("aberto");
-              setDone([]);
-            }}
+            onClick={() => onChange({ status: "aberto", done })}
             className="rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-border/50"
           >
             Mostrar
@@ -1266,6 +1303,40 @@ function SwapBar({
       {choosing && catalog && (
         <ExercisePicker catalog={catalog} selectedIds={[]} multiple={false} onPick={pick} onClose={() => setChoosing(false)} />
       )}
+    </div>
+  );
+}
+
+/** Roleta da série aberta: carga (passo do equipamento) e repetições, como nos apps de academia. */
+function SetWheels({
+  set,
+  prev,
+  step,
+  target,
+  onChange,
+}: {
+  set: SetState;
+  prev: { load: number; reps: number | null } | null;
+  step: number;
+  target: string | null;
+  onChange: (patch: Partial<SetState>) => void;
+}) {
+  const load = set.load.trim() === "" ? null : parseNum(set.load);
+  const reps = set.reps.trim() === "" ? null : Number.parseInt(set.reps, 10);
+  return (
+    <div className="mt-1 rounded-2xl border border-border bg-background/60 p-2">
+      <div className="grid grid-cols-2 gap-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted">
+        <span>Kg <span className="normal-case tracking-normal">(± {String(step).replace(".", ",")})</span></span>
+        <span>Reps</span>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <WheelPicker label="Carga em kg" options={loadOptions(load, step)} value={load} onChange={(v) => onChange({ load: fmtNum(v) })} />
+        <WheelPicker label="Repetições" options={repsOptions(reps)} value={reps} onChange={(v) => onChange({ reps: String(v) })} />
+      </div>
+      <p className="mt-1 text-center text-xs text-muted">
+        {prev ? `Última vez: ${fmtNum(prev.load)} kg × ${prev.reps ?? "—"}` : "Primeira vez neste exercício"}
+        {target ? ` · meta ${target}` : ""}
+      </p>
     </div>
   );
 }

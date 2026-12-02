@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { CalendarClock, CalendarX2, Repeat, RotateCcw, Trash2 } from "lucide-react-native";
+import { CalendarClock, CalendarPlus, CalendarX2, Repeat, RotateCcw, Trash2 } from "lucide-react-native";
 import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dayLabel, mondayOf, weekdayOf, type Occurrence, type ScheduleLike } from "@/lib/schedule";
 import { form } from "~/lib/api";
 import { confirmAsk } from "~/lib/confirm";
@@ -225,6 +225,42 @@ export function RescheduleButton({ scheduleId, date, time, weekday, recurring, t
         </Button>
       </Sheet>
     </>
+  );
+}
+
+/**
+ * "Agendar aula" com dois caminhos claros: aula única (uma vez só, não repete) ou semanal.
+ * O formulário abre já no tipo escolhido.
+ */
+export function AddClassPanel({ title, studentId, students, today, date }: { title?: string; studentId?: string; students?: { id: string; full_name: string }[]; today: string; date?: string }) {
+  const t = useTheme();
+  const [kind, setKind] = useState<"semanal" | "unica" | null>(null);
+  const button = (k: "semanal" | "unica", label: string, sub: string, Icon: typeof Repeat) => (
+    <Pressable
+      onPress={() => setKind(kind === k ? null : k)}
+      accessibilityState={{ selected: kind === k }}
+      className={cn("flex-1 flex-row items-center gap-2 rounded-2xl border-2 px-3 py-2.5", kind === k ? "border-bandeira-500 bg-bandeira-50 dark:bg-bandeira-500/10" : "border-border")}
+    >
+      <Icon color={t.bandeira500} size={20} />
+      <View className="flex-1">
+        <Text className="font-display font-bold leading-tight">{label}</Text>
+        <Text className="text-xs text-muted">{sub}</Text>
+      </View>
+    </Pressable>
+  );
+  return (
+    <View className="rounded-3xl border border-border bg-surface p-4">
+      <Text className="mb-3 font-display font-bold">{title ?? "Agendar aula"}</Text>
+      <View className="gap-2">
+        {button("unica", "Aula única", "Uma vez só, não se repete", CalendarPlus)}
+        {button("semanal", "Aula semanal", "Repete toda semana", Repeat)}
+      </View>
+      {kind ? (
+        <View className="mt-4">
+          <ScheduleForm key={`${kind}-${date ?? ""}`} studentId={studentId} students={students} today={today} date={date} defaultKind={kind} onDone={() => setKind(null)} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

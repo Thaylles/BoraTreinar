@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PageTitle } from "@/components/ui/card";
 import { OccurrenceList } from "@/components/agenda/occurrence-list";
-import { ScheduleForm } from "@/components/agenda/schedule-form";
+import { AddClassPanel } from "@/components/agenda/add-class-panel";
 import { ChangeRequestCard } from "@/components/agenda/change-request-card";
 import { MonthGrid } from "@/components/agenda/month-grid";
 import { requireRole } from "@/lib/auth";
@@ -125,16 +125,19 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
           <p className="text-sm text-muted">Nenhuma aula neste dia.</p>
         )}
         {selected >= today && (
-          <details className="mt-3 rounded-3xl border border-border bg-surface p-4">
-            <summary className="cursor-pointer font-display font-bold">+ Agendar aula ({WEEKDAYS[weekdayOf(selected)].toLowerCase()}, {ddmm(selected)})</summary>
-            <div className="mt-4">
-              {students.length ? (
-                <ScheduleForm key={selected} students={students} today={today} date={selected} />
-              ) : (
-                <p className="text-sm text-muted">Convide um aluno primeiro.</p>
-              )}
-            </div>
-          </details>
+          <div className="mt-3">
+            {students.length ? (
+              <AddClassPanel
+                key={selected}
+                title={`Agendar aula (${WEEKDAYS[weekdayOf(selected)].toLowerCase()}, ${ddmm(selected)})`}
+                students={students}
+                today={today}
+                date={selected}
+              />
+            ) : (
+              <p className="rounded-3xl border border-border bg-surface p-4 text-sm text-muted">Convide um aluno primeiro para agendar aulas.</p>
+            )}
+          </div>
         )}
       </section>
 

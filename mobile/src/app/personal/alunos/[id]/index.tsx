@@ -17,7 +17,7 @@ import { useCall, useFormAction } from "~/lib/use-action";
 import { Alert, Badge, Button, Card, EmptyState, FormMessage, Loading, Screen, Text, useTheme } from "~/ui";
 import { Avatar, Disclosure, WhatsAppButton } from "~/ui/extras";
 import { Segmented, Select, TextField } from "~/ui/forms";
-import { OccurrenceList, ScheduleForm, ScheduleRows } from "~/components/agenda";
+import { AddClassPanel, OccurrenceList, ScheduleRows } from "~/components/agenda";
 import { TrendChart } from "~/components/charts";
 import { HealthSummary } from "~/components/health-summary";
 import { SessionList } from "~/components/sessions";
@@ -73,7 +73,6 @@ function WeightSection({ studentId }: { studentId: string }) {
 function ClassesSection({ studentId, meId }: { studentId: string; meId: string }) {
   const t = useTheme();
   const q = useData(["student-agenda", studentId], () => loadAgenda({ studentId, days: 14 }));
-  const [adding, setAdding] = useState(false);
   if (!q.data) return null;
   const { occurrences, today } = q.data;
   const schedules = q.data.schedules.filter((s) => !s.ends_on || s.ends_on >= today);
@@ -90,16 +89,7 @@ function ClassesSection({ studentId, meId }: { studentId: string; meId: string }
           <OccurrenceList occurrences={occurrences} today={today} managerId={meId} />
         </View>
       ) : null}
-      <View className="rounded-3xl border border-border bg-surface p-4">
-        <Pressable onPress={() => setAdding((a) => !a)}>
-          <Text className="font-display font-bold">{adding ? "− Agendar aula" : "+ Agendar aula"}</Text>
-        </Pressable>
-        {adding ? (
-          <View className="mt-4">
-            <ScheduleForm studentId={studentId} today={today} onDone={() => setAdding(false)} />
-          </View>
-        ) : null}
-      </View>
+      <AddClassPanel studentId={studentId} today={today} />
     </View>
   );
 }

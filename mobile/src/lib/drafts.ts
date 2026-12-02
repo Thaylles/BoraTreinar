@@ -10,7 +10,7 @@ let loaded: Promise<void> | null = null;
 function load() {
   loaded ??= (async () => {
     try {
-      const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith("bt:treino:") || k.startsWith("bt:livre:"));
+      const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith("bt:treino:") || k.startsWith("bt:livre:") || k.startsWith("bt:registro:"));
       for (const [k, v] of await AsyncStorage.multiGet(keys)) if (v) mem.set(k, JSON.parse(v));
     } catch {
       /* armazenamento indisponível */

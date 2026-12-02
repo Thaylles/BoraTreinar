@@ -9,7 +9,7 @@ import { useProfile } from "~/lib/session";
 import { supabase } from "~/lib/supabase";
 import { Card, Loading, PageTitle, Screen, Text, useTheme } from "~/ui";
 import { cx as cn } from "~/ui/cn";
-import { ChangeRequestCard, OccurrenceList, ScheduleForm } from "~/components/agenda";
+import { AddClassPanel, ChangeRequestCard, OccurrenceList } from "~/components/agenda";
 
 const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const HEADER = [1, 2, 3, 4, 5, 6, 0].map((d) => WEEKDAYS_SHORT[d]);
@@ -20,7 +20,6 @@ export default function Agenda() {
   const today = spDateKey();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const selected = picked && picked.startsWith(month) ? picked : today.startsWith(month) ? today : `${month}-01`;
   const grid = monthGrid(month);
   const q = useData(["personal-agenda", profile.id, month], async () => {
@@ -145,17 +144,12 @@ export default function Agenda() {
         </Text>
         {dayOcc.length ? <OccurrenceList occurrences={dayOcc} today={today} managerId={profile.id} showStudent /> : <Text className="text-sm text-muted">Nenhuma aula neste dia.</Text>}
         {selected >= today ? (
-          <View className="mt-3 rounded-3xl border border-border bg-surface p-4">
-            <Pressable onPress={() => setAdding((a) => !a)}>
-              <Text className="font-display font-bold">
-                {adding ? "−" : "+"} Agendar aula ({WEEKDAYS[weekdayOf(selected)].toLowerCase()}, {ddmm(selected)})
-              </Text>
-            </Pressable>
-            {adding ? (
-              <View className="mt-4">
-                {students.length ? <ScheduleForm key={selected} students={students} today={today} date={selected} onDone={() => setAdding(false)} /> : <Text className="text-sm text-muted">Convide um aluno primeiro.</Text>}
-              </View>
-            ) : null}
+          <View className="mt-3">
+            {students.length ? (
+              <AddClassPanel key={selected} title={`Agendar aula (${WEEKDAYS[weekdayOf(selected)].toLowerCase()}, ${ddmm(selected)})`} students={students} today={today} date={selected} />
+            ) : (
+              <Text className="rounded-3xl border border-border bg-surface p-4 text-sm text-muted">Convide um aluno primeiro para agendar aulas.</Text>
+            )}
           </View>
         ) : null}
       </View>

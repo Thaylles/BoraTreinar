@@ -245,6 +245,7 @@ export function ProfileScreenBody({ profile }: { profile: Profile }) {
       {profile.role !== "personal" ? (
         <View className="mt-6">
           <ShortcutCard href="/aluno/saude-conectada" emoji="❤️" title="Health Connect" sub="Samsung Health, Google Fit, relógios e GymRats." />
+          <ShortcutCard href="/aluno/relogio" emoji="⌚" title="Relógio (Wear OS)" sub="Galaxy Watch: ficha, séries e descanso no pulso." />
           <ShortcutCard href="/aluno/saude" emoji="🩺" title="Minha anamnese" sub="Dores, lesões, saúde e liberação médica." />
           <ShortcutCard href="/aluno/privacidade" emoji="🔒" title="Privacidade e meus dados" sub="Permissões, lembretes, baixar ou excluir a conta." />
         </View>

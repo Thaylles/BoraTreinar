@@ -532,6 +532,20 @@ export type Database = {
         Update: { last_sync_at?: string | null; last_imported?: number | null; last_exported?: number | null };
         Relationships: [];
       };
+      watch_pairings: {
+        Row: {
+          code: string;
+          secret_hash: string;
+          user_id: string | null;
+          access_token: string | null;
+          refresh_token: string | null;
+          created_at: string;
+          expires_at: string;
+        };
+        Insert: { code: string; secret_hash: string; user_id?: string | null; access_token?: string | null; refresh_token?: string | null; expires_at?: string };
+        Update: { user_id?: string | null; access_token?: string | null; refresh_token?: string | null };
+        Relationships: [];
+      };
       exercise_media: {
         Row: {
           created_at: string;

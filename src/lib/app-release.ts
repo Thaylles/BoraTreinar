@@ -1,5 +1,13 @@
 /** Última versão publicada do app Android (Releases do GitHub, geradas pelo fluxo "App Android (APK)"). */
-export type AppRelease = { versionName: string; versionCode: number; url: string; publishedAt: string; sizeMb: number | null };
+export type AppRelease = {
+  versionName: string;
+  versionCode: number;
+  url: string;
+  publishedAt: string;
+  sizeMb: number | null;
+  /** APK do relógio (Wear OS), quando a Release tiver. */
+  watchUrl: string | null;
+};
 
 const REPO = process.env.APP_RELEASES_REPO || "Thaylles/BoraTreinar";
 type GhRelease = { tag_name: string; draft: boolean; prerelease: boolean; published_at: string; assets: { name: string; size: number; browser_download_url: string }[] };
@@ -15,10 +23,18 @@ export function pickLatest(releases: GhRelease[]): AppRelease | null {
   let best: AppRelease | null = null;
   for (const r of releases) {
     const v = parseAppTag(r.tag_name);
-    const apk = r.assets.find((a) => a.name.toLowerCase().endsWith(".apk"));
+    const apks = r.assets.filter((a) => a.name.toLowerCase().endsWith(".apk"));
+    const apk = apks.find((a) => !/relogio/i.test(a.name));
+    const watch = apks.find((a) => /relogio/i.test(a.name));
     if (!v || !apk || r.draft || r.prerelease) continue;
     if (!best || v.versionCode > best.versionCode) {
-      best = { ...v, url: apk.browser_download_url, publishedAt: r.published_at, sizeMb: apk.size ? Math.round(apk.size / 1_048_576) : null };
+      best = {
+        ...v,
+        url: apk.browser_download_url,
+        publishedAt: r.published_at,
+        sizeMb: apk.size ? Math.round(apk.size / 1_048_576) : null,
+        watchUrl: watch?.browser_download_url ?? null,
+      };
     }
   }
   return best;
@@ -33,7 +49,14 @@ async function latestByRedirect(): Promise<AppRelease | null> {
   const tag = decodeURIComponent(res.headers.get("location")?.split("/releases/tag/")[1] ?? "");
   const v = parseAppTag(tag);
   if (!v) return null;
-  return { ...v, url: `https://github.com/${REPO}/releases/download/${tag}/BoraTreinar-${v.versionName}-${v.versionCode}.apk`, publishedAt: "", sizeMb: null };
+  // Sem a lista de arquivos não dá para saber se há APK do relógio: o link fixo cai na página da Release.
+  return {
+    ...v,
+    url: `https://github.com/${REPO}/releases/download/${tag}/BoraTreinar-${v.versionName}-${v.versionCode}.apk`,
+    publishedAt: "",
+    sizeMb: null,
+    watchUrl: `https://github.com/${REPO}/releases/tag/${tag}`,
+  };
 }
 
 export async function latestAppRelease(): Promise<AppRelease | null> {

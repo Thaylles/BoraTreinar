@@ -703,3 +703,23 @@ test("roleta: passo de 1 kg no peso livre e 2,5 kg nas máquinas", async () => {
   assert.equal(nearestIndex(machine, 61), machine.indexOf(60));
   assert.equal(nearestIndex(machine, null), 0);
 });
+
+test("relógio: séries iniciais da última vez e treino validado", async () => {
+  const { watchExercise, watchPayload } = await import("../watch.ts");
+  const base = {
+    equipment: { id: "e1", name: "Rosca com halteres", muscle_group: "biceps", image_path: null, image_url: null, is_bodyweight: false, intensity_unit: null },
+    notes: null, restSeconds: 60, targetSets: 3, repsMin: 8, repsMax: 12, suggestedLoad: null, technique: null, groupedNext: false,
+  };
+  const withHist = watchExercise({ ...base, history: { last: { date: "x", sets: [{ load: 12, reps: 12 }, { load: 12, reps: 10 }] }, best: 12 } } as never);
+  assert.deepEqual(withHist.sets, [{ load: 12, reps: 12 }, { load: 12, reps: 10 }, { load: 12, reps: 10 }]);
+  assert.equal(withHist.step, 1);
+  assert.equal(withHist.target, "8–12");
+  const fresh = watchExercise({ ...base, history: { last: null, best: null } } as never);
+  assert.deepEqual(fresh.sets[0], { load: 0, reps: 8 });
+  const id = "11111111-1111-4111-8111-111111111111";
+  const p = watchPayload({ clientId: id, planId: id, planName: "A", startedAt: "2026-12-09T10:00:00Z", finishedAt: "2026-12-09T11:00:00Z", exercises: [{ equipmentId: id, sets: [{ load: 60, reps: 10, done: true }] }] }, "stu");
+  assert.equal(p?.student_id, "stu");
+  assert.deepEqual(p?.exercises[0].sets[0], { load_kg: 60, reps: 10, done: true });
+  assert.equal(watchPayload({ clientId: "x" }, "stu"), null);
+  assert.equal(watchPayload({ clientId: id, planId: id, startedAt: "2026-12-09T11:00:00Z", finishedAt: "2026-12-09T10:00:00Z", exercises: [] }, "stu"), null);
+});

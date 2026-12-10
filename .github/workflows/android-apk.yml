@@ -1,4 +1,5 @@
-# Gera o APK do app nativo (pasta mobile/) assinado com a chave do BoraTreinar.
+# Gera o APK do app nativo (pasta mobile/) e o APK do relógio Wear OS (pasta wear/),
+# os dois assinados com a chave do BoraTreinar.
 #
 # Automático: todo merge no main que mexe em mobile/ gera o APK e publica numa Release.
 # O site (cartão "App Android") e o próprio app (aviso "Nova versão") leem a última Release.
@@ -28,9 +29,11 @@ on:
     branches: [main]
     paths:
       - "mobile/**"
+      - "wear/**"
   pull_request:
     paths:
       - "mobile/**"
+      - "wear/**"
       - ".github/workflows/android-apk.yml"
 
 concurrency:
@@ -154,6 +157,34 @@ jobs:
             [ "$HAS_KEY" = "true" ] || echo "- ⚠️ Sem os segredos da chave: APK só para teste (não atualiza o app instalado)."
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # App do relógio (Wear OS): mesmo pacote e mesma chave do celular; versionCode próprio (+100000).
+      - name: Compila o APK do relógio
+        id: wear
+        working-directory: wear
+        env:
+          BT_KEYSTORE_PASSWORD: ${{ secrets.BT_KEYSTORE_PASSWORD }}
+          BT_KEY_PASSWORD: ${{ secrets.BT_KEY_PASSWORD || secrets.BT_KEYSTORE_PASSWORD }}
+          BT_KEY_ALIAS: ${{ secrets.BT_KEY_ALIAS || 'boratreinar' }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          export WEAR_VERSION_NAME="$VERSION_NAME" WEAR_VERSION_CODE=$((100000 + VERSION_CODE))
+          ./gradlew assembleRelease --no-daemon
+          APK=app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify "$APK"
+          SHA=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          if [ "$HAS_KEY" = "true" ]; then
+            grep -q "$SHA" ../public/.well-known/assetlinks.json || { echo "::error::APK do relógio com chave desconhecida ($SHA)."; exit 1; }
+            OUT="BoraTreinar-relogio-$VERSION_NAME-$VERSION_CODE.apk"
+          else
+            OUT="BoraTreinar-relogio-teste-sem-chave.apk"
+          fi
+          mv "$APK" "$RUNNER_TEMP/$OUT"
+          echo "file=$RUNNER_TEMP/$OUT" >> "$GITHUB_OUTPUT"
+          echo "name=$OUT" >> "$GITHUB_OUTPUT"
+          echo "### $OUT (relógio Wear OS)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Apaga a chave
         if: always()
         run: rm -f "$RUNNER_TEMP/bt.keystore"
@@ -165,12 +196,23 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.wear.outputs.name }}
+          path: ${{ steps.wear.outputs.file }}
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publica a Release
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: app-v${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}
           name: App BoraTreinar ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }})
-          body: APK do app Android gerado a partir de ${{ github.sha }}.
+          body: |
+            APK do app Android e do relógio (Wear OS), gerados a partir de ${{ github.sha }}.
+            O arquivo "relogio" é para instalar no Galaxy Watch (Perfil → Relógio no app explica como).
           make_latest: true
-          files: ${{ steps.apk.outputs.file }}
+          files: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.wear.outputs.file }}

@@ -50,6 +50,19 @@ export function ProfilePage({ profile }: { profile: Profile }) {
       )}
       {profile.role !== "personal" && (
         <Link
+          href="/aluno/relogio"
+          className="mt-6 flex items-center gap-3 rounded-3xl border border-border bg-surface p-4 transition hover:border-bandeira-500"
+        >
+          <span className="text-2xl" aria-hidden>⌚</span>
+          <span className="flex-1">
+            <span className="block font-display font-bold">Relógio (Wear OS)</span>
+            <span className="text-sm text-muted">Galaxy Watch: ficha, séries e descanso no pulso.</span>
+          </span>
+          <ChevronRight className="size-5 text-muted" aria-hidden />
+        </Link>
+      )}
+      {profile.role !== "personal" && (
+        <Link
           href="/aluno/saude"
           className="mt-6 flex items-center gap-3 rounded-3xl border border-border bg-surface p-4 transition hover:border-bandeira-500"
         >

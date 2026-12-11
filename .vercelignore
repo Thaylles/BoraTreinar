@@ -1,1 +1,3 @@
-mobile
+# Só as pastas da raiz (sem a barra, "mobile" também esconderia src/app/api/mobile, a ponte do app).
+/mobile
+/wear

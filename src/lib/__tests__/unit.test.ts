@@ -723,3 +723,35 @@ test("relógio: séries iniciais da última vez e treino validado", async () => 
   assert.equal(watchPayload({ clientId: "x" }, "stu"), null);
   assert.equal(watchPayload({ clientId: id, planId: id, startedAt: "2026-12-09T11:00:00Z", finishedAt: "2026-12-09T10:00:00Z", exercises: [] }, "stu"), null);
 });
+
+test("importação de execuções: nomes, pasta, correspondência e duplicados", async () => {
+  const { fileBaseName, folderGroup, buildPlan } = await import("../media-import.ts");
+  assert.equal(fileBaseName("0105 - Supino no smith com o triângulo.gif"), "Supino no smith com o triângulo");
+  assert.equal(fileBaseName("cable-cross-over (1).gif"), "cable cross over");
+  assert.equal(fileBaseName("SUPINO RETO.gif"), "SUPINO RETO");
+  assert.equal(folderGroup("02 - Peito"), "peito");
+  assert.equal(folderGroup("06 - Agachamento"), "quadriceps");
+  assert.equal(folderGroup("010 - Eretores da Espinha"), "costas");
+  assert.equal(folderGroup("xyz"), null);
+  const catalog = [{ id: "a", name: "Supino reto com barra", muscle_group: "peito" as const }, { id: "b", name: "Crossover", muscle_group: "peito" as const }];
+  const files = [
+    { file: "SUPINO RETO COM BARRA.gif", size: 300 },
+    { file: "barbell-bench-press.gif", size: 1000 },
+    { file: "cable-cross-over.gif", size: 500 },
+    { file: "Voador na Máquina.gif", size: 900 },
+    { file: "pec-deck-machine-movement.gif", size: 400 },
+  ];
+  const ai = { itens: [{ i: 1, id: "a" }, { i: 2, id: "zzz", nome: "Crossover" }, { i: 3, id: null, nome: "Voador na máquina", grupo: "peito" }, { i: 4, id: null, nome: "VOADOR NA MÁQUINA", grupo: "xx" }] };
+  const plan = buildPlan(files, catalog, "peito", ai);
+  assert.equal(plan[0].equipmentId, "a"); // nome exato
+  assert.equal(plan[0].duplicate, false); // menor arquivo do supino
+  assert.equal(plan[1].equipmentId, "a");
+  assert.equal(plan[1].duplicate, true);
+  assert.equal(plan[2].equipmentId, "b"); // id inválido, mas o nome bate com o catálogo
+  assert.equal(plan[3].equipmentId, null);
+  assert.equal(plan[3].name, "Voador na máquina");
+  assert.equal(plan[4].group, "peito"); // grupo inválido da IA → o da pasta
+  assert.equal(plan[4].duplicate, false); // 400 < 900: fica o menor
+  assert.equal(plan[3].duplicate, true);
+  assert.equal(buildPlan([{ file: "x-y.gif", size: 1 }], [], "costas", null)[0].name, "X y");
+});

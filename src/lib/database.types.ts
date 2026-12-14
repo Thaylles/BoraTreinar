@@ -64,7 +64,8 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
-          created_by: string;
+          // Exercício do catálogo padrão (só o admin, pelo service role) não tem dono.
+          created_by: string | null;
           description?: string | null;
           id?: string;
           image_path?: string | null;
@@ -72,6 +73,8 @@ export type Database = {
           is_bodyweight?: boolean;
           muscle_group: Database["public"]["Enums"]["muscle_group"];
           name: string;
+          // Só pelo admin (service role):
+          is_default?: boolean;
         };
         Update: {
           description?: string | null;
@@ -559,7 +562,7 @@ export type Database = {
           path: string | null;
           reviewed_at: string | null;
           reviewed_by: string | null;
-          source: "banco_publico" | "ia";
+          source: "banco_publico" | "ia" | "importado";
           status: "gerando" | "rascunho" | "aprovado" | "rejeitado" | "erro";
         };
         Insert: {
@@ -570,8 +573,10 @@ export type Database = {
           kind: "gif" | "video";
           operation?: string | null;
           path?: string | null;
-          source: "banco_publico" | "ia";
+          source: "banco_publico" | "ia" | "importado";
           status?: "gerando" | "rascunho" | "aprovado" | "rejeitado" | "erro";
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
         };
         Update: {
           error?: string | null;

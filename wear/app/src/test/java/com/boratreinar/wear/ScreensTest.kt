@@ -2,6 +2,7 @@ package com.boratreinar.wear
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -68,6 +69,18 @@ abstract class ScreensBase(private val tag: String) {
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         shot("5-descanso")
+        rule.onNodeWithContentDescription("Pular descanso").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Mais opções").performClick()
+        rule.waitForIdle()
+        shot("6-menu")
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Pular").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Pular exercício").performClick()
+        rule.waitForIdle()
+        shot("7-proximo")
     }
 }
 

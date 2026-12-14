@@ -22,3 +22,8 @@ echo "sdk.dir=/caminho/do/android-sdk" > local.properties
 
 O fluxo "App Android (APK)" do GitHub Actions compila o relógio junto e publica
 `BoraTreinar-relogio-<versão>-<n>.apk` na Release (link fixo: `/api/app/baixar-relogio`).
+
+## Ver as telas sem relógio
+
+`./gradlew :app:testDebugUnitTest` desenha as telas do treino no tamanho do Galaxy Watch4
+(40 mm e 44 mm) com Robolectric e salva as imagens em `app/build/telas/`.

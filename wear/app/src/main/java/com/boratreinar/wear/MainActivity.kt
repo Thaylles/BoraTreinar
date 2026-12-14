@@ -94,7 +94,6 @@ import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.Colors
-import androidx.wear.compose.material.CompactButton
 import androidx.wear.compose.material.CompactChip
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.ListHeader
@@ -387,7 +386,7 @@ private fun App(store: Store, api: Api, keepScreenOn: (Boolean) -> Unit, vibrate
 /** Avançar no treino desliza para a esquerda; voltar, para a direita. Telas de fora do treino só esmaecem. */
 private fun screenTransition(from: Screen, to: Screen, calm: Boolean): ContentTransform {
     if (calm) return fadeIn(snap()) togetherWith fadeOut(snap())
-    val forward = depth(to) >= depth(from)
+    val forward = (from == Screen.Rest && to == Screen.Exercise) || depth(to) >= depth(from)
     val sign = if (forward) 1 else -1
     val enter = fadeIn(tween(220, delayMillis = 60)) +
         scaleIn(tween(260, delayMillis = 60), initialScale = 0.92f) +
@@ -582,7 +581,7 @@ private fun ExerciseScreen(
     ) {
         WorkoutArc(w.doneSets, w.totalSets)
         Column(
-            Modifier.fillMaxSize().padding(top = 14.dp, bottom = 6.dp),
+            Modifier.fillMaxSize().padding(top = 14.dp, bottom = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -594,6 +593,10 @@ private fun ExerciseScreen(
                 Text("${w.exIdx + 1}/${w.exercises.size}", fontSize = 11.sp, color = Cinza)
                 Spacer(Modifier.width(6.dp))
                 SetDots(ex.sets, w.setIdx)
+                ex.target?.let {
+                    Spacer(Modifier.width(6.dp))
+                    Text(it, fontSize = 11.sp, color = Cinza)
+                }
             }
             Spacer(Modifier.height(2.dp))
             AnimatedContent(
@@ -626,12 +629,12 @@ private fun ExerciseScreen(
                 ValueBox(
                     set.reps.toDouble(),
                     set.reps.toString(),
-                    ex.target?.let { if (ex.cardio) it else "$it reps" } ?: if (ex.cardio) "min" else "reps",
+                    if (ex.cardio) "min" else "reps",
                     selected = !editLoad || ex.cardio,
                 ) { editLoad = false }
                 RoundIcon(BtIcons.Plus, "Aumentar", 30.dp) { bump(1) }
             }
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundIcon(BtIcons.Swap, "Trocar exercício", 38.dp, tint = Amarelo, onClick = onSwap)
                 Box(
@@ -662,16 +665,14 @@ private fun ExerciseScreen(
                         spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
                         label = "aperto",
                     )
-                    Button(onClick = ::done, modifier = Modifier.size(54.dp).scale(press)) {
+                    Button(onClick = ::done, modifier = Modifier.size(52.dp).scale(press)) {
                         Icon(BtIcons.Check, contentDescription = "Série feita", modifier = Modifier.size(30.dp))
                     }
                 }
                 RoundIcon(BtIcons.Skip, "Pular", 38.dp, onClick = onSkip)
             }
-            Spacer(Modifier.height(4.dp))
-            CompactButton(onClick = onMenu, colors = ButtonDefaults.secondaryButtonColors()) {
-                Icon(BtIcons.More, contentDescription = "Mais opções", modifier = Modifier.size(18.dp))
-            }
+            Spacer(Modifier.height(3.dp))
+            RoundIcon(BtIcons.More, "Mais opções", 28.dp, onClick = onMenu)
         }
     }
 }
@@ -812,13 +813,15 @@ private fun RestScreen(w: Workout, active: Boolean, onAdd: () -> Unit, onEnd: (v
                 modifier = Modifier.scale(tick.value),
             )
             Text(
-                "Próx.: ${next.name} · ${w.setIdx + 1}/${next.sets.size}",
+                "Próx.: ${next.name}",
                 fontSize = 11.sp,
                 color = Cinza,
-                maxLines = 2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 24.dp),
+                modifier = Modifier.padding(horizontal = 28.dp),
             )
+            Text("Série ${w.setIdx + 1} de ${next.sets.size}", fontSize = 11.sp, color = Cinza)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onAdd, colors = ButtonDefaults.secondaryButtonColors(), modifier = Modifier.size(42.dp)) { Text("+15", fontSize = 13.sp) }
@@ -1037,12 +1040,7 @@ private fun Confetti() {
 private fun MessageScreen(title: String, text: String, ok: Boolean, onOk: () -> Unit) {
     Centered {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                if (ok) BtIcons.Check else BtIcons.Undo,
-                contentDescription = null,
-                tint = if (ok) VerdeClaro else Vermelho,
-                modifier = Modifier.size(26.dp),
-            )
+            if (ok) Icon(BtIcons.Check, contentDescription = null, tint = VerdeClaro, modifier = Modifier.size(26.dp))
             Text(title, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
             Text(text, fontSize = 13.sp, textAlign = TextAlign.Center, color = Cinza)

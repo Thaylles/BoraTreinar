@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { Image } from "expo-image";
-import { CheckCheck, CheckCircle2, Sparkles, Trash2, Wand2, XCircle } from "lucide-react-native";
+import { CheckCheck, CheckCircle2, Sparkles, Trash2, Upload, Wand2, XCircle } from "lucide-react-native";
 import { equipmentImageSrc, groupLabel } from "@/lib/catalog";
 import { formatDate } from "@/lib/format";
 import { mediaUrl, PUBLIC_DB, publicDbMatch } from "@/lib/exercise-media";
 import { callAction, form } from "~/lib/api";
+import { API_URL } from "~/lib/config";
 import { adminData } from "~/lib/admin-data";
 import { confirmAsk } from "~/lib/confirm";
 import { useData, useRefresh } from "~/lib/data";
@@ -152,6 +153,13 @@ export default function Execucoes() {
   return (
     <Screen edges={[]} refreshControl={refresh}>
       <PageTitle sub="GIFs e vídeos curtos da execução de cada exercício do catálogo. Só o que você aprovar aparece para Personais e alunos.">Execuções dos exercícios</PageTitle>
+      <Pressable
+        onPress={() => void Linking.openURL(`${API_URL}/admin/importar`)}
+        className="mb-4 flex-row items-center gap-3 rounded-2xl border-2 border-dashed border-bandeira-500/60 bg-bandeira-50 p-3 dark:bg-bandeira-500/10"
+      >
+        <Upload size={18} color={t.muted} />
+        <Text className="flex-1 text-sm font-semibold">Importar execuções em lote (abre no site: escolha a pasta de GIFs no computador)</Text>
+      </Pressable>
       <View className="mb-4 flex-row gap-2">
         <View className="flex-1 items-center rounded-2xl bg-bandeira-50 p-3 dark:bg-bandeira-500/15">
           <Text className="font-display text-2xl font-extrabold">{approved}</Text>

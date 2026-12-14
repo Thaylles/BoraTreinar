@@ -66,6 +66,14 @@ export default async function ExecucoesPage({ searchParams }: { searchParams: Pr
         Execuções dos exercícios
       </PageTitle>
 
+      <Link
+        href="/admin/importar"
+        className="mb-4 flex items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-bandeira-500/60 bg-bandeira-50 p-3 text-sm font-semibold hover:border-bandeira-500 dark:bg-bandeira-500/10"
+      >
+        <span>📦 Importar execuções em lote (GIFs de uma pasta, criando os exercícios que faltam)</span>
+        <span aria-hidden>→</span>
+      </Link>
+
       <div className="mb-4 grid grid-cols-3 gap-2 text-center text-sm">
         <div className="rounded-2xl bg-bandeira-50 p-3 dark:bg-bandeira-500/15">
           <p className="font-display text-2xl font-extrabold">{approved}</p>

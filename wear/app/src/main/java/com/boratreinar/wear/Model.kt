@@ -17,7 +17,17 @@ data class WExercise(
     val target: String?,
     val notes: String?,
     val sets: List<WSet>,
+    /** Opções de troca (aparelho ocupado), vindas do servidor. */
+    val options: List<WExercise> = emptyList(),
+    /** As opções são o substituto indicado pelo Personal. */
+    val optionsFromPersonal: Boolean = false,
+    /** Exercício da ficha que este substituiu (para desfazer e para o histórico). */
+    val replaces: WExercise? = null,
 ) {
+    /** O exercício como está na ficha (desfazendo uma troca). */
+    val original: WExercise get() = replaces ?: this
+    val pendingSets: Int get() = sets.count { it.done == null }
+
     companion object
 }
 
@@ -59,6 +69,23 @@ data class Workout(
 
     fun moveTo(pos: Pair<Int, Int>?) = if (pos == null) this else copy(exIdx = pos.first, setIdx = pos.second)
 
+    private fun withCurrent(ex: WExercise): Workout =
+        copy(
+            exercises = exercises.mapIndexed { i, e -> if (i == exIdx) ex else e },
+            setIdx = ex.sets.indexOfFirst { it.done == null }.coerceAtLeast(0),
+            restEndsAt = 0,
+        )
+
+    /** Troca o exercício atual por uma opção (as séries recomeçam com o histórico dela). */
+    fun swapTo(option: WExercise): Workout {
+        val orig = current.original
+        return withCurrent(if (option.equipmentId == orig.equipmentId) orig else option.copy(options = emptyList(), replaces = orig))
+    }
+
+    /** Pula o que falta do exercício atual (as séries feitas continuam valendo). */
+    fun skipExercise(): Workout =
+        copy(exercises = exercises.mapIndexed { i, e -> if (i == exIdx) e.copy(sets = e.sets.map { if (it.done == null) it.copy(done = false) else it }) else e })
+
     fun toJson(): JSONObject = JSONObject()
         .put("clientId", clientId).put("planId", planId).put("planName", planName).put("startedAt", startedAt)
         .put("exIdx", exIdx).put("setIdx", setIdx).put("restEndsAt", restEndsAt)
@@ -70,6 +97,7 @@ data class Workout(
         .put("startedAt", startedAt).put("finishedAt", Instant.now().toString())
         .put("exercises", JSONArray(exercises.map { e ->
             JSONObject().put("equipmentId", e.equipmentId).put("cardio", e.cardio)
+                .put("replacesId", e.replaces?.equipmentId ?: JSONObject.NULL)
                 .put("sets", JSONArray(e.sets.map { s -> JSONObject().put("load", s.load).put("reps", s.reps).put("done", s.done == true) }))
         }))
 
@@ -91,13 +119,15 @@ data class Workout(
 }
 
 fun WExercise.toJson(): JSONObject = JSONObject()
+    .put("options", JSONArray(options.map { it.toJson() })).put("optionsFromPersonal", optionsFromPersonal)
+    .put("replaces", replaces?.toJson() ?: JSONObject.NULL)
     .put("equipmentId", equipmentId).put("name", name).put("cardio", cardio).put("step", step).put("rest", rest)
     .put("target", target ?: JSONObject.NULL).put("notes", notes ?: JSONObject.NULL)
     .put("sets", JSONArray(sets.map { s ->
         JSONObject().put("load", s.load).put("reps", s.reps).put("done", if (s.done == null) JSONObject.NULL else s.done)
     }))
 
-fun WExercise.Companion.fromJson(o: JSONObject, withDone: Boolean = false) = WExercise(
+fun WExercise.Companion.fromJson(o: JSONObject, withDone: Boolean = false): WExercise = WExercise(
     equipmentId = o.getString("equipmentId"),
     name = o.getString("name"),
     cardio = o.optBoolean("cardio"),
@@ -111,6 +141,9 @@ fun WExercise.Companion.fromJson(o: JSONObject, withDone: Boolean = false) = WEx
             WSet(s.optDouble("load", 0.0), s.optInt("reps"), if (withDone && !s.isNull("done") && s.has("done")) s.getBoolean("done") else null)
         }
     },
+    options = o.optJSONArray("options")?.let { a -> (0 until a.length()).map { WExercise.fromJson(a.getJSONObject(it)) } }.orEmpty(),
+    optionsFromPersonal = o.optBoolean("optionsFromPersonal"),
+    replaces = o.optJSONObject("replaces")?.let { WExercise.fromJson(it, withDone = true) },
 )
 
 /** Carga sem casas desnecessárias e com vírgula: 60 → "60", 62.5 → "62,5". */

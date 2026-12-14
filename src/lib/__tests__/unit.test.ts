@@ -721,6 +721,14 @@ test("relógio: séries iniciais da última vez e treino validado", async () => 
   assert.equal(p?.student_id, "stu");
   assert.deepEqual(p?.exercises[0].sets[0], { load_kg: 60, reps: 10, done: true });
   assert.equal(watchPayload({ clientId: "x" }, "stu"), null);
+  // Troca no relógio: opções com o histórico do exercício trocado, e a série lembra o original.
+  const sub = { equipment: { ...base.equipment, id: "e2", name: "Rosca na polia" }, history: { last: { date: "x", sets: [{ load: 20, reps: 9 }] }, best: 20 } };
+  const swappable = watchExercise({ ...base, history: { last: null, best: null }, substitute: sub } as never);
+  assert.equal(swappable.optionsFromPersonal, true);
+  assert.deepEqual(swappable.options?.map((o) => [o.equipmentId, o.sets.length, o.sets[0].load, o.rest]), [["e2", 3, 20, 60]]);
+  const other = "22222222-2222-4222-8222-222222222222";
+  const swapped = watchPayload({ clientId: id, planId: id, planName: "A", startedAt: "2026-12-09T10:00:00Z", finishedAt: "2026-12-09T11:00:00Z", exercises: [{ equipmentId: other, replacesId: id, sets: [{ load: 20, reps: 9, done: true }] }] }, "stu");
+  assert.equal(swapped?.exercises[0].sets[0].replaced_equipment_id, id);
   assert.equal(watchPayload({ clientId: id, planId: id, startedAt: "2026-12-09T11:00:00Z", finishedAt: "2026-12-09T10:00:00Z", exercises: [] }, "stu"), null);
 });
 

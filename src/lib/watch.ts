@@ -14,6 +14,10 @@ export type WatchExercise = {
   target: string | null;
   notes: string | null;
   sets: WatchSet[];
+  /** Opções de troca (aparelho ocupado): o substituto do Personal ou candidatos do mesmo grupo. */
+  options?: WatchExercise[];
+  /** As opções vieram do Personal (e não da regra do mesmo grupo). */
+  optionsFromPersonal?: boolean;
 };
 
 /**
@@ -22,6 +26,16 @@ export type WatchExercise = {
  * No cardio, `reps` são os minutos.
  */
 export function watchExercise(ex: RunnerExercise): WatchExercise {
+  const swaps = ex.substitute ? [ex.substitute] : (ex.alternatives ?? []).slice(0, 4);
+  return {
+    ...watchOne(ex),
+    // Mesma vaga da ficha (séries, metas e descanso), com o histórico do exercício trocado.
+    options: swaps.map((o) => watchOne({ ...ex, equipment: o.equipment, history: o.history, suggestedLoad: null })),
+    optionsFromPersonal: !!ex.substitute,
+  };
+}
+
+function watchOne(ex: RunnerExercise): WatchExercise {
   const cardio = ex.equipment.muscle_group === "cardio";
   const last = ex.history.last?.sets ?? [];
   const count = Math.max(1, ex.targetSets);
@@ -51,7 +65,7 @@ export type WatchWorkout = {
   planName: string | null;
   startedAt: string;
   finishedAt: string;
-  exercises: { equipmentId: string; cardio?: boolean; sets: { load: number; reps: number; done: boolean }[] }[];
+  exercises: { equipmentId: string; replacesId?: string | null; cardio?: boolean; sets: { load: number; reps: number; done: boolean }[] }[];
 };
 
 const num = (v: unknown, max: number) => {
@@ -71,15 +85,20 @@ export function watchPayload(raw: unknown, studentId: string): SessionPayload | 
   if (!Array.isArray(w.exercises) || !w.exercises.length || w.exercises.length > 40) return null;
   const exercises = w.exercises
     .filter((e) => e && typeof e.equipmentId === "string" && UUID.test(e.equipmentId) && Array.isArray(e.sets))
-    .map((e) => ({
-      equipment_id: e.equipmentId,
-      sets: e.sets.slice(0, 20).map((s) => {
-        const reps = Math.round(num(s?.reps, 1000));
-        return e.cardio
-          ? { load_kg: 0, reps, done: s?.done === true, duration_min: reps || null }
-          : { load_kg: Math.round(num(s?.load, 1000) * 100) / 100, reps, done: s?.done === true };
-      }),
-    }))
+    .map((e) => {
+      // Troca feita no relógio: cada série guarda qual exercício da ficha ela substituiu.
+      const replaced = typeof e.replacesId === "string" && UUID.test(e.replacesId) && e.replacesId !== e.equipmentId ? e.replacesId : null;
+      return {
+        equipment_id: e.equipmentId,
+        sets: e.sets.slice(0, 20).map((s) => {
+          const reps = Math.round(num(s?.reps, 1000));
+          const base = e.cardio
+            ? { load_kg: 0, reps, done: s?.done === true, duration_min: reps || null }
+            : { load_kg: Math.round(num(s?.load, 1000) * 100) / 100, reps, done: s?.done === true };
+          return replaced ? { ...base, replaced_equipment_id: replaced } : base;
+        }),
+      };
+    })
     .filter((e) => e.sets.length);
   if (!exercises.length) return null;
   return {

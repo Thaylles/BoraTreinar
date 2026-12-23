@@ -31,12 +31,45 @@ begin
     where ws.student_id = uid and ws.started_at >= y0 and ws.started_at < y1
   ),
   st as (
-    select ss.equipment_id, ss.load_kg, ss.reps, ss.is_pr, ss.duration_min, ss.distance_km,
+    select ss.session_id, ss.equipment_id, ss.load_kg, ss.reps, ss.is_pr, ss.duration_min, ss.distance_km,
            e.name, e.muscle_group::text as grp
     from public.session_sets ss
     join s on s.id = ss.session_id
     left join public.equipment e on e.id = ss.equipment_id
     where ss.done
+  ),
+  -- Tempo por aparelho (estimado): a série não guarda horário, então o tempo de musculação
+  -- de cada treino é dividido pelas séries de cada aparelho; o cardio usa os minutos lançados.
+  per as (
+    select session_id, name, count(*) as n from st
+    where name is not null and coalesce(grp, '') <> 'cardio' group by 1, 2
+  ),
+  tot as (
+    select s.id as session_id,
+           greatest(0, least(s.duration_seconds, 14400) / 60.0
+             - coalesce((select sum(duration_min) from st where st.session_id = s.id and st.grp = 'cardio'), 0)) as minutes,
+           (select count(*) from st where st.session_id = s.id and st.name is not null and coalesce(st.grp, '') <> 'cardio') as n
+    from s
+  ),
+  eq_time as (
+    select per.name, sum(tot.minutes * per.n / nullif(tot.n, 0)) as minutes
+    from per join tot using (session_id) group by per.name
+    union all
+    select name, sum(duration_min) from st where grp = 'cardio' and name is not null group by name
+  ),
+  -- Evolução desde o primeiro uso no BoraTreinar (todos os anos até o fim deste).
+  hist as (
+    select e.name, ws.started_at, max(ss.load_kg) as top
+    from public.session_sets ss
+    join public.workout_sessions ws on ws.id = ss.session_id
+    join public.equipment e on e.id = ss.equipment_id
+    where ws.student_id = uid and ws.started_at < y1 and ss.done and ss.load_kg > 0 and e.muscle_group::text <> 'cardio'
+    group by e.name, ws.id, ws.started_at
+  ),
+  ev as (
+    select name, (array_agg(top order by started_at))[1] as first, max(top) as best,
+           min(started_at) as since, max(started_at) as last, count(*) as n
+    from hist group by name
   )
   select jsonb_build_object(
     'sessions', (select count(*) from s),
@@ -71,6 +104,17 @@ begin
               join public.profiles p on p.id = ps.personal_id
               where ps.student_id = uid and ps.status = 'ativo' and ps.ended_at is null
               order by ps.created_at limit 1),
+    'heaviest', (select jsonb_build_object('name', name, 'load', max(load_kg)) from st
+                 where name is not null and coalesce(grp, '') <> 'cardio' and load_kg > 0
+                 group by name order by max(load_kg) desc limit 1),
+    'mostTime', (select jsonb_build_object('name', name, 'minutes', round(sum(minutes))) from eq_time
+                 group by name having sum(minutes) >= 1 order by sum(minutes) desc limit 1),
+    'cardioTop', (select name from st where grp = 'cardio' and name is not null
+                  group by name order by sum(coalesce(duration_min, 0)) desc limit 1),
+    'evolution', (select jsonb_build_object('name', name, 'first', first, 'best', best,
+                    'since', to_char(since at time zone 'America/Sao_Paulo', 'YYYY-MM-DD'))
+                  from ev where n >= 3 and best > first and last >= y0 and best - first >= 2
+                  order by (best - first) / first desc, best - first desc limit 1),
     'coachPlans', (select count(*) from public.workout_plans wp
                    where wp.student_id = uid and wp.created_by is distinct from uid
                      and wp.created_at >= y0 and wp.created_at < y1)

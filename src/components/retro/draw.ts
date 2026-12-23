@@ -2,7 +2,7 @@ import { RETRO_THEMES, retroNumber, type RetroSlide } from "@/lib/retro";
 
 const W = 1080;
 const H = 1920;
-const PAD = 90;
+const PAD = 80;
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
   const out: string[] = [];
@@ -39,6 +39,25 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
+/** Raios atrás do emoji. */
+function rays(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
+  ctx.save();
+  const g = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r);
+  g.addColorStop(0, color);
+  g.addColorStop(1, "transparent");
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = g;
+  for (let k = 0; k < 12; k++) {
+    const a = (k * Math.PI * 2) / 12;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, a, a + Math.PI / 15);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** Imagem 1080×1920 (stories do Instagram, status do WhatsApp) de um story, desenhada no aparelho. */
 export async function drawRetroSlide(slide: RetroSlide, year: number): Promise<Blob | null> {
   await document.fonts?.ready;
@@ -50,6 +69,7 @@ export async function drawRetroSlide(slide: RetroSlide, year: number): Promise<B
   c.height = H;
   const ctx = c.getContext("2d");
   if (!ctx) return null;
+  const max = W - PAD * 2;
 
   const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
   g.addColorStop(0, t.from);
@@ -61,18 +81,25 @@ export async function drawRetroSlide(slide: RetroSlide, year: number): Promise<B
   ctx.globalAlpha = 0.22;
   ctx.fillStyle = t.blob;
   ctx.beginPath();
-  ctx.arc(W - 60, 360, 300, 0, Math.PI * 2);
+  ctx.arc(W - 60, 380, 300, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
   ctx.arc(40, H - 300, 240, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 0.18;
-  ctx.strokeStyle = t.accent;
-  ctx.lineWidth = 26;
-  ctx.beginPath();
-  ctx.arc(W - 120, H - 520, 170, 0, Math.PI * 2);
-  ctx.stroke();
   ctx.globalAlpha = 1;
+
+  // Número gigante vazado no fundo
+  const mark = slide.value != null ? retroNumber(slide.value) : String(year);
+  ctx.save();
+  ctx.translate(-30, H * 0.8);
+  ctx.rotate(-0.17);
+  ctx.globalAlpha = 0.13;
+  ctx.strokeStyle = t.text;
+  ctx.lineWidth = 6;
+  ctx.font = `800 560px ${display}`;
+  ctx.strokeText(mark, 0, 0);
+  ctx.restore();
+
   // Faixa da bandeira
   ctx.fillStyle = "#009c3b";
   ctx.fillRect(0, 0, W, 16);
@@ -83,156 +110,257 @@ export async function drawRetroSlide(slide: RetroSlide, year: number): Promise<B
 
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = t.text;
-  ctx.font = `800 54px ${display}`;
-  ctx.fillText("BoraTreinar", PAD, 150);
+  ctx.font = `800 52px ${display}`;
+  ctx.fillText("BoraTreinar", PAD, 140);
   ctx.fillStyle = t.soft;
-  ctx.font = `600 38px ${body}`;
-  ctx.fillText(`Retrospectiva ${year}`, PAD, 205);
+  ctx.font = `600 36px ${body}`;
+  ctx.fillText(`Retrospectiva ${year}`, PAD, 192);
 
-  const max = W - PAD * 2;
-  let y = 430;
+  let y = 320;
   ctx.fillStyle = t.soft;
-  ctx.font = `700 58px ${body}`;
-  for (const l of wrap(ctx, slide.lead, max)) {
+  ctx.font = `700 60px ${body}`;
+  for (const l of wrap(ctx, slide.lead, max).slice(0, 3)) {
     ctx.fillText(l, PAD, y);
-    y += 74;
+    y += 72;
   }
-  y += 20;
 
   if (slide.value != null) {
     const num = retroNumber(slide.value);
-    const size = fitFont(ctx, num, display, 800, 300, 120, max);
-    y += size * 0.82;
+    const size = fitFont(ctx, num, display, 800, num.length <= 3 ? 360 : 300, 140, max);
+    y += size * 0.78;
     ctx.fillStyle = t.accent;
-    ctx.fillText(num, PAD - 6, y);
-    y += 20;
+    ctx.fillText(num, PAD - 8, y);
     if (slide.unit) {
       ctx.fillStyle = t.text;
-      ctx.font = `800 78px ${display}`;
-      y += 16;
-      for (const l of wrap(ctx, slide.unit, max)) {
-        y += 84;
+      ctx.font = `800 88px ${display}`;
+      for (const l of wrap(ctx, slide.unit, max).slice(0, 2)) {
+        y += 94;
         ctx.fillText(l, PAD, y);
       }
     }
   } else if (slide.title) {
-    let size = slide.title.length <= 5 ? 300 : slide.title.length <= 10 ? 190 : 130;
+    let size = slide.title.length <= 5 ? 360 : slide.title.length <= 10 ? 210 : 150;
     ctx.font = `800 ${size}px ${display}`;
     let lines = wrap(ctx, slide.title, max);
-    while (lines.length === 1 && size > 130 && ctx.measureText(slide.title).width > max) {
-      size -= 10;
-      ctx.font = `800 ${size}px ${display}`;
-    }
-    while (lines.length > 3 && size > 70) {
+    while ((lines.length > 3 || lines.some((l) => ctx.measureText(l).width > max)) && size > 80) {
       size -= 10;
       ctx.font = `800 ${size}px ${display}`;
       lines = wrap(ctx, slide.title, max);
     }
     ctx.fillStyle = t.accent;
+    y += 20;
     for (const l of lines) {
-      y += size * 1.02;
+      y += size * 0.95;
       ctx.fillText(l, PAD - 4, y);
     }
   }
 
-  y += 110;
+  y += 90;
   ctx.fillStyle = t.text;
-  ctx.font = `500 50px ${body}`;
-  for (const l of wrap(ctx, slide.quip, max).slice(0, 5)) {
+  ctx.font = `600 50px ${body}`;
+  for (const l of wrap(ctx, slide.quip, max).slice(0, 4)) {
     ctx.fillText(l, PAD, y);
-    y += 66;
+    y += 64;
   }
 
+  // Faixa com o texto do story
+  y += 10;
+  const ribbon = `${slide.ribbon ?? `BORA TREINAR ${year}`} ★ `.repeat(6);
+  ctx.save();
+  ctx.translate(W / 2, y + 40);
+  ctx.rotate(-0.087);
+  ctx.fillStyle = t.accent;
+  ctx.fillRect(-W, -42, W * 2, 84);
+  ctx.fillStyle = t.from;
+  ctx.font = `800 48px ${display}`;
+  ctx.textBaseline = "middle";
+  ctx.fillText(ribbon, -W / 2 - 40, 4);
+  ctx.restore();
+  ctx.textBaseline = "alphabetic";
+  y += 130;
+
   // Ilustração no espaço que sobra
-  const top = y + 50;
-  const bottom = H - 230;
+  const top = y;
+  const bottom = H - 210;
+  const area = bottom - top;
   const v = slide.visual;
-  if (v && bottom - top > 160) {
-    const area = bottom - top;
+  if (v && area > 180) {
+    const cx = W / 2;
+    const cy = top + area / 2;
     if (v.kind === "emoji") {
-      const size = Math.min(320, area);
+      rays(ctx, cx, cy, Math.min(area * 0.75, 520), t.accent);
+      const size = Math.min(380, area * 0.9);
       ctx.font = `${size}px ${body}`;
       ctx.textAlign = "center";
-      ctx.fillText(v.emoji, W / 2, top + area / 2 + size * 0.35);
+      ctx.textBaseline = "middle";
+      ctx.fillText(v.emoji, cx, cy);
       ctx.textAlign = "left";
-    } else if (v.kind === "stack") {
-      const shown = Math.min(v.count, 24);
-      const cols = Math.min(shown, 8);
-      const rows = Math.ceil(shown / cols);
-      const cell = Math.min(max / cols, area / Math.max(rows, 1), 120);
-      ctx.font = `${Math.round(cell * 0.8)}px ${body}`;
-      for (let i = 0; i < shown; i++) {
-        const cx = PAD + (i % cols) * cell;
-        const cy = top + Math.floor(i / cols) * cell + cell * 0.8;
-        ctx.fillText(v.emoji, cx, cy);
+      ctx.textBaseline = "alphabetic";
+    } else if (v.kind === "equals") {
+      rays(ctx, cx, cy, Math.min(area * 0.75, 520), t.accent);
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+      ctx.font = `230px ${body}`;
+      ctx.fillText(v.left, PAD + 140, cy - 40);
+      ctx.fillStyle = t.accent;
+      ctx.font = `800 180px ${display}`;
+      ctx.fillText("=", cx - 20, cy - 40);
+      const each = v.count === 1 ? 240 : v.count <= 4 ? 150 : 110;
+      const perRow = v.count <= 2 ? v.count : Math.ceil(v.count / 2);
+      ctx.font = `${each}px ${body}`;
+      for (let k = 0; k < v.count; k++) {
+        const col = k % perRow;
+        const row = Math.floor(k / perRow);
+        const rows = Math.ceil(v.count / perRow);
+        ctx.fillText(v.right, W - PAD - 150 - (perRow - 1 - col) * each * 0.9 + (perRow - 1) * each * 0.45, cy - 40 + (row - (rows - 1) / 2) * each);
       }
+      ctx.fillStyle = t.text;
+      ctx.font = `800 80px ${display}`;
+      ctx.fillText(`= ${v.caption}`, cx, Math.min(bottom - 40, cy + 220));
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+    } else if (v.kind === "evolution") {
+      const bw = 300;
+      const hMax = area - 150;
+      const base = bottom - 70;
+      const cols = [
+        { x: PAD, kg: v.from, label: v.fromLabel, h: Math.max(0.12, v.from / v.to) * hMax, hi: false },
+        { x: W - PAD - bw, kg: v.to, label: v.toLabel, h: hMax, hi: true },
+      ];
+      for (const col of cols) {
+        ctx.globalAlpha = col.hi ? 1 : 0.3;
+        ctx.fillStyle = col.hi ? t.accent : t.text;
+        roundRect(ctx, col.x, base - col.h, bw, col.h, 36);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = col.hi ? t.accent : t.text;
+        ctx.font = `800 76px ${display}`;
+        ctx.textAlign = "center";
+        ctx.fillText(`${retroNumber(col.kg)} kg`, col.x + bw / 2, base - col.h - 24);
+        ctx.fillStyle = t.soft;
+        ctx.font = `700 40px ${body}`;
+        ctx.fillText(col.label.toUpperCase(), col.x + bw / 2, base + 56);
+        ctx.textAlign = "left";
+      }
+      ctx.font = `150px ${body}`;
+      ctx.textAlign = "center";
+      ctx.fillText("🚀", cx, base - hMax * 0.35);
+      ctx.textAlign = "left";
+    } else if (v.kind === "track") {
+      const ty = cy + 20;
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = t.text;
+      roundRect(ctx, PAD, ty, max, 26, 13);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = t.accent;
+      roundRect(ctx, PAD, ty, max - 130, 26, 13);
+      ctx.fill();
+      ctx.font = `200px ${body}`;
+      ctx.save();
+      ctx.translate(PAD + max - 170, ty - 10);
+      ctx.scale(-1, 1);
+      ctx.fillText("🏃", -100, 0);
+      ctx.restore();
+      ctx.font = `120px ${body}`;
+      ctx.fillText("🏁", W - PAD - 110, ty - 10);
+      ctx.fillStyle = t.accent;
+      ctx.font = `800 70px ${display}`;
+      for (const [k, l] of wrap(ctx, v.label, max).slice(0, 2).entries()) ctx.fillText(l, PAD, ty + 140 + k * 80);
+    } else if (v.kind === "stack") {
+      const shown = Math.min(v.count, 21);
+      const cols = shown <= 8 ? 4 : 7;
+      const rows = Math.ceil(shown / cols);
+      const cell = Math.min(max / cols, (area - 120) / Math.max(rows, 1), 220);
+      ctx.font = `${Math.round(cell * 0.85)}px ${body}`;
+      const start = bottom - (v.count > shown ? 110 : 0) - rows * cell;
+      for (let i = 0; i < shown; i++) ctx.fillText(v.emoji, PAD + (i % cols) * cell, start + Math.floor(i / cols) * cell + cell * 0.85);
       if (v.count > shown) {
         ctx.fillStyle = t.accent;
-        ctx.font = `800 64px ${display}`;
-        ctx.fillText(`× ${retroNumber(v.count)}`, PAD, top + rows * cell + 80);
+        ctx.font = `800 100px ${display}`;
+        ctx.fillText(`× ${retroNumber(v.count)}`, PAD, bottom - 10);
       }
     } else if (v.kind === "bars") {
       const n = v.values.length;
       const hi = Math.max(1, ...v.values);
       const gap = 14;
       const bw = (max - gap * (n - 1)) / n;
-      const bh = Math.min(area - 60, 420);
-      const base = top + bh;
+      const bh = area - 140;
+      const base = bottom - 60;
       v.values.forEach((val, i) => {
-        const h = Math.max(8, (val / hi) * bh);
+        const h = Math.max(10, (val / hi) * bh);
+        const x = PAD + i * (bw + gap);
         ctx.fillStyle = i === v.highlight ? t.accent : t.text;
         ctx.globalAlpha = i === v.highlight ? 1 : 0.25;
-        roundRect(ctx, PAD + i * (bw + gap), base - h, bw, h, Math.min(16, bw / 2));
+        roundRect(ctx, x, base - h, bw, h, Math.min(20, bw / 2));
         ctx.fill();
         ctx.globalAlpha = 1;
-        ctx.fillStyle = t.soft;
-        ctx.font = `700 34px ${body}`;
         ctx.textAlign = "center";
-        ctx.fillText(v.labels[i] ?? "", PAD + i * (bw + gap) + bw / 2, base + 50);
+        if (i === v.highlight) {
+          ctx.fillStyle = t.accent;
+          ctx.font = `800 56px ${display}`;
+          ctx.fillText(String(val), x + bw / 2, base - h - 20);
+        }
+        ctx.fillStyle = t.soft;
+        ctx.font = `700 36px ${body}`;
+        ctx.fillText(v.labels[i] ?? "", x + bw / 2, base + 50);
         ctx.textAlign = "left";
       });
     } else if (v.kind === "list" || v.kind === "summary") {
       const items = v.items.slice(0, 4);
-      const rowH = Math.min(140, area / items.length);
-      items.forEach((it, i) => {
-        const ry = top + i * rowH;
-        ctx.globalAlpha = 0.16;
-        ctx.fillStyle = t.text;
-        roundRect(ctx, PAD, ry, max, rowH - 20, 28);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.textBaseline = "middle";
-        if (v.kind === "summary") {
+      const medals = ["🥇", "🥈", "🥉"];
+      if (v.kind === "summary") {
+        const tw = (max - 24) / 2;
+        const th = Math.min(260, (area - 24) / 2);
+        const start = bottom - th * 2 - 24;
+        items.forEach((it, i) => {
+          const x = PAD + (i % 2) * (tw + 24);
+          const ry = start + Math.floor(i / 2) * (th + 24);
+          ctx.globalAlpha = 0.16;
+          ctx.fillStyle = t.text;
+          roundRect(ctx, x, ry, tw, th, 40);
+          ctx.fill();
+          ctx.globalAlpha = 1;
           ctx.fillStyle = t.accent;
-          ctx.font = `800 64px ${display}`;
-          ctx.fillText(it.value, PAD + 36, ry + (rowH - 20) / 2);
-          const w = ctx.measureText(it.value).width;
+          const vs = fitFont(ctx, it.value, display, 800, 110, 50, tw - 60);
+          ctx.fillText(it.value, x + 36, ry + 40 + vs * 0.8);
           ctx.fillStyle = t.text;
           ctx.font = `600 40px ${body}`;
-          ctx.fillText(it.label, PAD + 60 + w, ry + (rowH - 20) / 2);
-        } else {
+          ctx.fillText(it.label, x + 36, ry + th - 40);
+        });
+      } else {
+        const rowH = Math.min(170, area / items.length);
+        const start = bottom - rowH * items.length;
+        items.forEach((it, i) => {
+          const ry = start + i * rowH;
+          ctx.globalAlpha = 0.16;
           ctx.fillStyle = t.text;
-          ctx.font = `700 40px ${body}`;
-          let label = it.label;
-          while (ctx.measureText(label).width > max - 320 && label.length > 6) label = `${label.slice(0, -2).trimEnd()}…`;
-          ctx.fillText(label, PAD + 36, ry + (rowH - 20) / 2);
+          roundRect(ctx, PAD, ry, max, rowH - 22, 36);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = t.text;
+          ctx.font = `700 48px ${body}`;
+          let label = `${medals[i] ?? ""} ${it.label.replace(/^\d+\. /, "")}`.trim();
+          while (ctx.measureText(label).width > max - 330 && label.length > 6) label = `${label.slice(0, -2).trimEnd()}…`;
+          ctx.fillText(label, PAD + 36, ry + (rowH - 22) / 2);
           ctx.fillStyle = t.accent;
-          ctx.font = `800 40px ${display}`;
+          ctx.font = `800 48px ${display}`;
           ctx.textAlign = "right";
-          ctx.fillText(it.value, W - PAD - 36, ry + (rowH - 20) / 2);
+          ctx.fillText(it.value, W - PAD - 36, ry + (rowH - 22) / 2);
           ctx.textAlign = "left";
-        }
-        ctx.textBaseline = "alphabetic";
-      });
+          ctx.textBaseline = "alphabetic";
+        });
+      }
     }
   }
 
   ctx.fillStyle = t.text;
-  ctx.font = `800 44px ${display}`;
-  ctx.fillText("#RetrospectivaBoraTreinar", PAD, H - 120);
+  ctx.font = `800 46px ${display}`;
+  ctx.fillText("#RetrospectivaBoraTreinar", PAD, H - 110);
   ctx.fillStyle = t.soft;
   ctx.font = `600 34px ${body}`;
-  ctx.fillText("Treine com o BoraTreinar 🇧🇷", PAD, H - 70);
+  ctx.fillText("Treine com o BoraTreinar 🇧🇷", PAD, H - 62);
 
   return new Promise((resolve) => c.toBlob(resolve, "image/png"));
 }

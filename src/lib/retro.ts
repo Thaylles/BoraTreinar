@@ -21,6 +21,14 @@ export type RetroStudentRaw = {
   achievements: number;
   coach: string | null;
   coachPlans: number;
+  /** Aparelho com a maior carga do ano. */
+  heaviest?: { name: string; load: number } | null;
+  /** Aparelho onde passou mais tempo (estimado, em minutos). */
+  mostTime?: { name: string; minutes: number } | null;
+  /** Aparelho de cardio mais usado. */
+  cardioTop?: string | null;
+  /** Aparelho que mais evoluiu desde o primeiro uso no BoraTreinar. */
+  evolution?: { name: string; first: number; best: number; since: string } | null;
 };
 
 export type RetroPersonalRaw = {
@@ -64,7 +72,13 @@ export type RetroVisual =
   | { kind: "bars"; values: number[]; labels: string[]; highlight: number }
   | { kind: "list"; items: { label: string; value: string }[] }
   | { kind: "emoji"; emoji: string }
-  | { kind: "summary"; items: { label: string; value: string }[] };
+  | { kind: "summary"; items: { label: string; value: string }[] }
+  /** "🏋️ = 🎹🎹": o peso comparado com coisas do dia a dia. */
+  | { kind: "equals"; left: string; right: string; count: number; caption: string }
+  /** Carga do primeiro treino até a melhor, com o ganho em %. */
+  | { kind: "evolution"; from: number; to: number; fromLabel: string; toLabel: string }
+  /** Bonequinho correndo numa pista até a marca. */
+  | { kind: "track"; emoji: string; label: string };
 
 export type RetroSlide = {
   id: string;
@@ -79,6 +93,8 @@ export type RetroSlide = {
   title?: string;
   /** A piada. */
   quip: string;
+  /** Faixa que corre no fundo do story ("PESADO • PESADO •"). */
+  ribbon?: string;
   visual?: RetroVisual;
   /** Texto que acompanha a imagem ao compartilhar. */
   share: string;
@@ -151,6 +167,26 @@ export function weightCompare(kg: number): { emoji: string; count: number; text:
   return { emoji: pick.emoji, count, text: `${nf(count)} ${plural(count, pick.one, pick.many)}` };
 }
 
+/** Uma carga comparada com uma coisa do dia a dia ("o peso de 2 motos"). */
+export function loadCompare(kg: number): { emoji: string; count: number; text: string } {
+  const opts = [
+    { kg: 500, emoji: "🐄", one: "uma vaca", many: "vacas" },
+    { kg: 250, emoji: "🎹", one: "um piano", many: "pianos" },
+    { kg: 150, emoji: "🏍️", one: "uma moto", many: "motos" },
+    { kg: 100, emoji: "🐼", one: "um panda", many: "pandas" },
+    { kg: 70, emoji: "🐕", one: "um São Bernardo", many: "São Bernardos" },
+    { kg: 20, emoji: "💧", one: "um galão de água", many: "galões de água" },
+    { kg: 8, emoji: "🍉", one: "uma melancia", many: "melancias" },
+  ];
+  const pick = opts.find((o) => kg >= o.kg) ?? opts[opts.length - 1];
+  const count = Math.max(1, Math.floor(kg / pick.kg));
+  return { emoji: pick.emoji, count, text: count === 1 ? pick.one : `${nf(count)} ${pick.many}` };
+}
+
+const MONTHS_OF = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** "agosto de 2026" a partir de AAAA-MM-DD. */
+const monthYear = (d: string) => `${MONTHS_OF[Number(d.slice(5, 7)) - 1]} de ${d.slice(0, 4)}`;
+
 /** Maior sequência de dias seguidos e de semanas seguidas (segunda a domingo) com treino. */
 export function streaks(dates: string[]): { days: number; weeks: number } {
   const ds = [...new Set(dates)].sort();
@@ -220,6 +256,7 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
   out.push({
     id: "treinos",
     theme: "verde",
+    ribbon: "BORA TREINAR",
     lead: own ? `Em ${year} você também foi treinar` : `Em ${year} você apareceu na academia`,
     value: s.sessions,
     unit: plural(s.sessions, "vez", "vezes"),
@@ -248,6 +285,7 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     out.push({
       id: "peso",
       theme: "amarelo",
+      ribbon: "MUITO PESO",
       lead: "No ano, você levantou",
       value: s.volume,
       unit: "kg",
@@ -263,6 +301,7 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     out.push({
       id: "xodo",
       theme: "noite",
+      ribbon: "XODÓ",
       lead: "Seu xodó do ano",
       title: top.name,
       quip: `${nf(top.sets)} séries juntos. Vocês praticamente namoram. 💘${g ? ` ${g.quip}` : ""}`,
@@ -274,19 +313,66 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     });
   }
 
-  if (s.bestPr && s.bestPr.load > 0) {
+  const heavy = s.heaviest ?? (s.bestPr?.name ? { name: s.bestPr.name, load: s.bestPr.load } : null);
+  if (heavy && heavy.load > 0) {
+    const cmp = loadCompare(heavy.load);
+    out.push({
+      id: "pesado",
+      theme: "festa",
+      lead: `Seu peso mais pesado foi no ${heavy.name}`,
+      value: heavy.load,
+      unit: "kg de uma vez",
+      quip: `É tipo levantar ${cmp.text}. ${cmp.emoji} E sem ninguém pedir ajuda!`,
+      ribbon: "PESADO",
+      visual: { kind: "equals", left: "🏋️", right: cmp.emoji, count: Math.min(cmp.count, 6), caption: cmp.text },
+      share: `${nf1(heavy.load)} kg no ${heavy.name}: o peso de ${cmp.text}! ${cmp.emoji} ${tag}`,
+    });
+  }
+
+  if (s.mostTime && s.mostTime.minutes >= 30) {
+    const h = s.mostTime.minutes / 60;
+    const useH = s.mostTime.minutes >= 120;
+    const films = Math.floor(s.mostTime.minutes / 120);
+    out.push({
+      id: "tempo-aparelho",
+      theme: "amarelo",
+      lead: `Onde você mais bateu ponto: ${s.mostTime.name}`,
+      value: useH ? Math.round(h) : s.mostTime.minutes,
+      unit: useH ? "horas juntos, mais ou menos" : "minutos juntos, mais ou menos",
+      quip: `Já dá pra pedir usucapião. 🏠${films >= 2 ? ` Era tempo de ver ${nf(films)} filmes, e você lá, firme.` : ""}`,
+      ribbon: "BATENDO PONTO",
+      visual: { kind: "emoji", emoji: "⏰" },
+      share: `Passei umas ${useH ? `${nf(h)} horas` : `${nf(s.mostTime.minutes)} minutos`} no ${s.mostTime.name} em ${year}. Usucapião já! 🏠 ${tag}`,
+    });
+  }
+
+  const ev = s.evolution;
+  if (ev && ev.best > ev.first && ev.first > 0) {
+    const pct = Math.round(((ev.best - ev.first) / ev.first) * 100);
+    out.push({
+      id: "evolucao",
+      theme: "anil",
+      lead: `Quem mais evoluiu com você: ${ev.name}`,
+      value: pct,
+      unit: "% mais carga",
+      quip: `Chegou com ${nf1(ev.first)} kg em ${monthYear(ev.since)}. Agora: ${nf1(ev.best)} kg. Quem te viu, quem te vê! 🦋`,
+      ribbon: "EVOLUÇÃO",
+      visual: { kind: "evolution", from: ev.first, to: ev.best, fromLabel: MONTHS_SHORT[Number(ev.since.slice(5, 7)) - 1], toLabel: "hoje" },
+      share: `${ev.name}: de ${nf1(ev.first)} kg pra ${nf1(ev.best)} kg (+${pct}%) desde que comecei no BoraTreinar! ${tag}`,
+    });
+  }
+
+  if (s.prs > 0) {
     out.push({
       id: "recorde",
-      theme: "festa",
-      lead: s.bestPr.name ? `Seu maior recorde: ${s.bestPr.name}` : "Seu maior recorde",
-      value: s.bestPr.load,
-      unit: "kg",
-      quip:
-        s.prs > 1
-          ? `E mais ${nf(s.prs - 1)} ${plural(s.prs - 1, "recorde", "recordes")} batidos no ano. A barra pediu arrego. 🏆`
-          : "A barra pediu arrego. 🏆",
+      theme: "noite",
+      lead: "Recordes pessoais batidos no ano",
+      value: s.prs,
+      unit: plural(s.prs, "recorde", "recordes"),
+      quip: s.prs >= 20 ? "A barra pediu arrego e a anilha pediu férias. 🏆" : "Cada um deles valeu o grito no fim da série. 🏆",
+      ribbon: "RECORDE",
       visual: { kind: "emoji", emoji: "🏆" },
-      share: `Meu recorde de ${year}: ${nf1(s.bestPr.load)} kg${s.bestPr.name ? ` (${s.bestPr.name})` : ""}! ${tag}`,
+      share: `Bati ${nf(s.prs)} ${plural(s.prs, "recorde", "recordes")} em ${year}! 🏆 ${tag}`,
     });
   }
 
@@ -296,6 +382,7 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     out.push({
       id: "dia",
       theme: "verde",
+      ribbon: "DIA DE TREINO",
       lead: "Seu dia favorito pra treinar",
       title: WEEKDAYS[dayIdx][0].toUpperCase() + WEEKDAYS[dayIdx].slice(1),
       quip: `${DAY_QUIPS[dayIdx]}${persona ? ` ${persona.emoji} ${persona.title}: ${persona.quip}` : ""}`,
@@ -310,6 +397,7 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     out.push({
       id: "sequencia",
       theme: "anil",
+      ribbon: "SEM PARAR",
       lead: "Sua maior sequência",
       value: n,
       unit: useWeeks ? "semanas seguidas" : "dias seguidos",
@@ -330,6 +418,7 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     out.push({
       id: "mes",
       theme: "amarelo",
+      ribbon: "MÊS DE OURO",
       lead: `${MONTHS_LONG[best]} foi o seu mês`,
       value: s.months[best],
       unit: plural(s.months[best], "treino", "treinos"),
@@ -339,21 +428,30 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     });
   }
 
-  if (s.cardio && s.cardio.minutes >= 30) {
-    const km = s.cardio.km;
+  if (s.cardio && s.cardio.minutes >= 10) {
+    const { km, minutes } = s.cardio;
+    const useH = minutes >= 120;
+    const episodes = Math.floor(minutes / 45);
+    const marathons = Math.floor(km / 42.195);
     const bridges = Math.floor(km / 13);
+    const distance =
+      marathons >= 1
+        ? `${nf1(km)} km: ${nf(marathons)} ${plural(marathons, "maratona", "maratonas")} 🏅`
+        : bridges >= 1
+          ? `${nf1(km)} km: a ponte Rio–Niterói ${nf(bridges)} ${plural(bridges, "vez", "vezes")} 🌉`
+          : km >= 1
+            ? `${nf1(km)} km percorridos`
+            : "";
     out.push({
       id: "cardio",
       theme: "noite",
-      lead: km >= 1 ? "No cardio, você percorreu" : "No cardio, foram",
-      value: km >= 1 ? km : s.cardio.minutes,
-      unit: km >= 1 ? "km" : "minutos",
-      quip:
-        bridges >= 1
-          ? `Dava pra atravessar a ponte Rio–Niterói ${nf(bridges)} ${plural(bridges, "vez", "vezes")}. 🌉`
-          : "O coração agradece cada passo. ❤️",
-      visual: { kind: "emoji", emoji: "🏃" },
-      share: `${km >= 1 ? `${nf1(km)} km` : `${nf(s.cardio.minutes)} min`} de cardio em ${year}! ${tag}`,
+      lead: `Seu tempo total de cardio${s.cardioTop ? ` (a ${s.cardioTop} que o diga)` : ""}`,
+      value: useH ? Math.round((minutes / 60) * 10) / 10 : minutes,
+      unit: useH ? "horas suando" : "minutos suando",
+      quip: `${episodes >= 2 ? `Dava pra ver ${nf(episodes)} capítulos de novela. Você preferiu o drama da esteira. 📺` : "O coração agradece cada minuto. ❤️"}`,
+      ribbon: "CARDIO",
+      visual: { kind: "track", emoji: "🏃", label: distance || `${nf(minutes)} min` },
+      share: `${useH ? `${nf1(minutes / 60)} horas` : `${nf(minutes)} minutos`} de cardio em ${year}${km >= 1 ? ` e ${nf1(km)} km` : ""}! 🏃 ${tag}`,
     });
   }
 
@@ -361,6 +459,7 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     out.push({
       id: "personal",
       theme: "verde",
+      ribbon: "VALEU PERSONAL",
       lead: `${s.coach}, seu Personal, montou`,
       value: s.coachPlans,
       unit: plural(s.coachPlans, "ficha pra você", "fichas pra você"),
@@ -464,6 +563,7 @@ export function buildRetro(raw: RetroRaw): Retro {
   slides.push({
     id: "abertura",
     theme: "festa",
+    ribbon: `RETROSPECTIVA ${year}`,
     lead: `${firstName}, sua retrospectiva chegou!`,
     title: String(year),
     quip: isPersonal ? "Bora relembrar o ano de quem fez a galera suar? 🇧🇷" : "Bora relembrar tudo o que você suou este ano? 🇧🇷",
@@ -480,6 +580,7 @@ export function buildRetro(raw: RetroRaw): Retro {
     slides.push({
       id: "perfil",
       theme: "verde",
+      ribbon: "TÍTULO DO ANO",
       lead: `Seu título de ${year}`,
       title: `${persona.title} ${persona.emoji}`,
       quip: "Obrigado por fazer o Brasil treinar com você.",
@@ -500,7 +601,8 @@ export function buildRetro(raw: RetroRaw): Retro {
     const persona = studentPersona(s, weeks);
     slides.push({
       id: "perfil",
-      theme: "verde",
+      theme: "anil",
+      ribbon: "TÍTULO DO ANO",
       lead: `Seu título de ${year}`,
       title: `${persona.title} ${persona.emoji}`,
       quip: "Esse é o resumo de um ano bem suado.",
@@ -530,6 +632,7 @@ export function buildRetro(raw: RetroRaw): Retro {
   slides.push({
     id: "fim",
     theme: "festa",
+    ribbon: `BORA ${year + 1}`,
     lead: `Valeu por treinar com a gente em ${year}!`,
     title: `Bora ${year + 1}?`,
     quip: "Compartilhe sua retrospectiva e marque quem treina com você. 🇧🇷",
@@ -569,6 +672,10 @@ export function retroDemo(kind: "aluno" | "personal", year: number): RetroRaw {
     achievements: 18,
     coach: "Nicolas",
     coachPlans: 6,
+    heaviest: { name: "Leg press 45°", load: 280 },
+    mostTime: { name: "Supino reto com barra", minutes: 1130 },
+    cardioTop: "Esteira",
+    evolution: { name: "Agachamento livre", first: 40, best: 92.5, since: `${year}-02-03` },
   };
   if (kind === "aluno") return { year, name: "Ana Souza", role: "aluno", student, personal: null };
   return {

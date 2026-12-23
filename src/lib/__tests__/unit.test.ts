@@ -765,7 +765,7 @@ test("importação de execuções: nomes, pasta, correspondência e duplicados",
 });
 
 test("retrospectiva: datas, sequências, comparações e stories", async () => {
-  const { retroYear, retroBannerYear, streaks, weightCompare, buildRetro, retroDemo } = await import("../retro.ts");
+  const { retroYear, retroBannerYear, streaks, weightCompare, loadCompare, buildRetro, retroDemo } = await import("../retro.ts");
   assert.equal(retroYear("2026-12-27"), null);
   assert.equal(retroYear("2026-12-28"), 2026);
   assert.equal(retroYear("2027-06-10"), 2026);
@@ -783,7 +783,18 @@ test("retrospectiva: datas, sequências, comparações e stories", async () => {
   const ids = aluno.slides.map((s) => s.id);
   assert.equal(ids[0], "abertura");
   assert.equal(ids.at(-1), "fim");
-  assert.ok(["treinos", "peso", "xodo", "recorde", "perfil"].every((i) => ids.includes(i)));
+  assert.ok(["treinos", "peso", "xodo", "pesado", "tempo-aparelho", "evolucao", "recorde", "cardio", "perfil"].every((i) => ids.includes(i)));
+  const evo = aluno.slides.find((x) => x.id === "evolucao")!;
+  assert.equal(evo.value, 131); // 40 → 92,5 kg
+  assert.match(evo.quip, /fevereiro de 2026/);
+  assert.equal(loadCompare(280).text, "um piano");
+  assert.equal(loadCompare(1000).text, "2 vacas");
+  assert.equal(loadCompare(5).text, "uma melancia");
+  // Sem os campos novos (versão antiga da função): não quebra.
+  const antigo = retroDemo("aluno", 2026);
+  delete antigo.student!.heaviest;
+  delete antigo.student!.evolution;
+  assert.ok(buildRetro(antigo).slides.some((x) => x.id === "pesado"));
   assert.equal(aluno.firstName, "Ana");
   const personal = buildRetro(retroDemo("personal", 2026));
   assert.ok(personal.slides.some((s) => s.id === "fichas"));

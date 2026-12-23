@@ -6,7 +6,7 @@ import { Download, Loader2, Pause, Play, Share2, X } from "lucide-react";
 import { RETRO_THEMES, retroNumber, type Retro, type RetroSlide } from "@/lib/retro";
 import { drawRetroSlide } from "./draw";
 
-const DURATION = 7000;
+const DURATION = 7500;
 
 function useCountUp(target: number | undefined, active: boolean) {
   const [n, setN] = useState(0);
@@ -63,30 +63,53 @@ function Confetti() {
   );
 }
 
-function Visual({ slide, theme }: { slide: RetroSlide; theme: (typeof RETRO_THEMES)[keyof typeof RETRO_THEMES] }) {
+type Theme = (typeof RETRO_THEMES)[keyof typeof RETRO_THEMES];
+
+/** Raios girando atrás do emoji (enche o espaço e dá clima de festa). */
+function Rays({ color }: { color: string }) {
+  return (
+    <div
+      aria-hidden
+      className="retro-spin absolute left-1/2 top-1/2 size-[min(120vw,560px)] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-25"
+      style={{
+        background: `repeating-conic-gradient(${color} 0deg 12deg, transparent 12deg 30deg)`,
+        maskImage: "radial-gradient(circle, #000 25%, transparent 70%)",
+        WebkitMaskImage: "radial-gradient(circle, #000 25%, transparent 70%)",
+      }}
+    />
+  );
+}
+
+function Visual({ slide, t }: { slide: RetroSlide; t: Theme }) {
   const v = slide.visual;
   if (!v) return null;
   if (v.kind === "emoji")
     return (
-      <div className="retro-pop flex justify-center" style={{ animationDelay: "0.5s" }}>
-        <span className="retro-bounce inline-block text-[128px] leading-none" aria-hidden>
-          {v.emoji}
-        </span>
+      <div className="relative flex h-full min-h-40 items-center justify-center">
+        <Rays color={t.accent} />
+        <div className="retro-pop relative" style={{ animationDelay: "0.5s" }}>
+          <span className="retro-bounce inline-block text-[clamp(120px,42vw,190px)] leading-none drop-shadow-xl" aria-hidden>
+            {v.emoji}
+          </span>
+        </div>
       </div>
     );
   if (v.kind === "stack") {
-    const shown = Math.min(v.count, 24);
+    const shown = Math.min(v.count, 30);
+    const size = shown <= 8 ? 62 : shown <= 16 ? 50 : 42;
     return (
-      <div aria-hidden>
-        <div className="flex flex-wrap gap-1.5">
+      <div aria-hidden className="flex h-full flex-col justify-end">
+        <div className="flex flex-wrap gap-1">
           {Array.from({ length: shown }, (_, i) => (
-            <span key={i} className="retro-pop text-[38px] leading-none" style={{ animationDelay: `${0.5 + i * 0.05}s` }}>
-              {v.emoji}
+            <span key={i} className="retro-pop leading-none" style={{ fontSize: size, animationDelay: `${0.5 + i * 0.045}s` }}>
+              <span className="retro-wiggle inline-block" style={{ animationDelay: `${(i % 5) * 0.2}s` }}>
+                {v.emoji}
+              </span>
             </span>
           ))}
         </div>
         {v.count > shown && (
-          <p className="retro-up mt-2 font-display text-2xl font-extrabold" style={{ color: theme.accent, animationDelay: `${0.6 + shown * 0.05}s` }}>
+          <p className="retro-pop mt-2 font-display text-5xl font-extrabold" style={{ color: t.accent, animationDelay: `${0.6 + shown * 0.045}s` }}>
             × {retroNumber(v.count)}
           </p>
         )}
@@ -96,19 +119,24 @@ function Visual({ slide, theme }: { slide: RetroSlide; theme: (typeof RETRO_THEM
   if (v.kind === "bars") {
     const hi = Math.max(1, ...v.values);
     return (
-      <div aria-hidden className="flex h-44 items-end gap-1.5">
+      <div aria-hidden className="flex h-full min-h-44 items-end gap-1.5">
         {v.values.map((val, i) => (
           <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+            {i === v.highlight && (
+              <span className="retro-pop font-display text-lg font-extrabold" style={{ color: t.accent, animationDelay: "1.2s" }}>
+                {val}
+              </span>
+            )}
             <div
-              className="retro-grow w-full rounded-md"
+              className={`retro-grow w-full rounded-lg ${i === v.highlight ? "retro-glow" : ""}`}
               style={{
-                height: `${Math.max(4, (val / hi) * 100)}%`,
-                background: i === v.highlight ? theme.accent : theme.text,
+                height: `${Math.max(4, (val / hi) * 88)}%`,
+                background: i === v.highlight ? t.accent : t.text,
                 opacity: i === v.highlight ? 1 : 0.25,
                 animationDelay: `${0.4 + i * 0.06}s`,
               }}
             />
-            <span className="text-[11px] font-bold" style={{ color: theme.soft }}>
+            <span className="text-xs font-bold" style={{ color: t.soft }}>
               {v.labels[i]}
             </span>
           </div>
@@ -116,71 +144,165 @@ function Visual({ slide, theme }: { slide: RetroSlide; theme: (typeof RETRO_THEM
       </div>
     );
   }
-  const summary = v.kind === "summary";
-  return (
-    <ul className={summary ? "grid grid-cols-2 gap-2" : "space-y-2"}>
-      {v.items.map((it, i) => (
-        <li
-          key={it.label}
-          className={`${summary ? "retro-pop" : "retro-slide"} rounded-2xl px-4 py-3`}
-          style={{ background: `color-mix(in srgb, ${theme.text} 14%, transparent)`, animationDelay: `${0.5 + i * 0.12}s` }}
-        >
-          {summary ? (
-            <>
-              <p className="font-display text-2xl font-extrabold leading-tight" style={{ color: theme.accent }}>
-                {it.value}
-              </p>
-              <p className="text-xs font-semibold">{it.label}</p>
-            </>
-          ) : (
-            <p className="flex items-center justify-between gap-3 text-sm font-bold">
-              <span className="truncate">{it.label}</span>
-              <span className="shrink-0 font-display" style={{ color: theme.accent }}>
-                {it.value}
+  if (v.kind === "equals")
+    return (
+      <div aria-hidden className="relative flex h-full min-h-48 flex-col items-center justify-center gap-2">
+        <Rays color={t.accent} />
+        <div className="relative flex w-full items-center justify-center gap-3">
+          <span className="retro-pop text-[clamp(80px,26vw,120px)] leading-none" style={{ animationDelay: "0.5s" }}>
+            <span className="retro-lift inline-block">{v.left}</span>
+          </span>
+          <span className="retro-pop font-display text-7xl font-extrabold" style={{ color: t.accent, animationDelay: "0.9s" }}>
+            <span className="retro-pulse inline-block">=</span>
+          </span>
+          <span className="flex max-w-[45%] flex-wrap justify-center">
+            {Array.from({ length: v.count }, (_, i) => (
+              <span key={i} className="retro-pop leading-none" style={{ fontSize: v.count === 1 ? 110 : v.count <= 4 ? 64 : 50, animationDelay: `${1.2 + i * 0.15}s` }}>
+                {v.right}
               </span>
-            </p>
-          )}
-        </li>
-      ))}
-    </ul>
+            ))}
+          </span>
+        </div>
+        <p className="retro-up relative font-display text-3xl font-extrabold" style={{ animationDelay: "1.6s" }}>
+          = {v.caption}
+        </p>
+      </div>
+    );
+  if (v.kind === "evolution") {
+    const pct = Math.max(12, (v.from / v.to) * 100);
+    const col = (label: string, kg: number, h: number, hi: boolean, delay: number) => (
+      <div className="flex h-full w-[34%] flex-col items-center justify-end gap-2">
+        <span className="retro-pop font-display text-3xl font-extrabold" style={{ color: hi ? t.accent : t.text, animationDelay: `${delay + 0.6}s` }}>
+          {retroNumber(kg)} kg
+        </span>
+        <div
+          className={`retro-grow w-full rounded-2xl ${hi ? "retro-glow" : ""}`}
+          style={{ height: `${h * 0.68}%`, background: hi ? t.accent : t.text, opacity: hi ? 1 : 0.3, animationDelay: `${delay}s` }}
+        />
+        <span className="text-sm font-bold uppercase" style={{ color: t.soft }}>
+          {label}
+        </span>
+      </div>
+    );
+    return (
+      <div aria-hidden className="flex h-full min-h-52 items-end justify-between">
+        {col(v.fromLabel, v.from, pct, false, 0.4)}
+        <span className="retro-pop mb-16 text-6xl" style={{ animationDelay: "1.3s" }}>
+          <span className="retro-bounce inline-block">🚀</span>
+        </span>
+        {col(v.toLabel, v.to, 100, true, 0.9)}
+      </div>
+    );
+  }
+  if (v.kind === "track")
+    return (
+      <div aria-hidden className="flex h-full min-h-40 flex-col justify-center gap-4">
+        <div className="relative h-24">
+          <div className="absolute inset-x-0 bottom-3 h-3 rounded-full opacity-30" style={{ background: t.text }} />
+          <div className="retro-track absolute bottom-3 left-0 h-3 rounded-full" style={{ background: t.accent }} />
+          <span className="absolute bottom-4 right-0 text-5xl leading-none">🏁</span>
+          <span className="retro-run absolute bottom-4 left-0 text-7xl leading-none">
+            <span className="retro-bounce inline-block" style={{ animationDuration: "0.45s" }}>
+              <span className="inline-block -scale-x-100">{v.emoji}</span>
+            </span>
+          </span>
+        </div>
+        <p className="retro-up font-display text-3xl font-extrabold leading-tight" style={{ color: t.accent, animationDelay: "1.8s" }}>
+          {v.label}
+        </p>
+      </div>
+    );
+  const summary = v.kind === "summary";
+  const medals = ["🥇", "🥈", "🥉"];
+  return (
+    <div className="flex h-full flex-col justify-end">
+      <ul className={summary ? "grid grid-cols-2 gap-2.5" : "space-y-2.5"}>
+        {v.items.map((it, i) => (
+          <li
+            key={it.label}
+            className={`${summary ? "retro-pop" : "retro-slide"} rounded-3xl px-4 ${summary ? "py-4" : "py-3.5"}`}
+            style={{ background: `color-mix(in srgb, ${t.text} 14%, transparent)`, animationDelay: `${0.5 + i * 0.15}s` }}
+          >
+            {summary ? (
+              <>
+                <p className="font-display text-4xl font-extrabold leading-tight" style={{ color: t.accent }}>
+                  {it.value}
+                </p>
+                <p className="text-sm font-semibold">{it.label}</p>
+              </>
+            ) : (
+              <p className="flex items-center justify-between gap-3 text-lg font-bold">
+                <span className="truncate">
+                  {medals[i] ? `${medals[i]} ` : ""}
+                  {it.label.replace(/^\d+\. /, "")}
+                </span>
+                <span className="shrink-0 font-display" style={{ color: t.accent }}>
+                  {it.value}
+                </span>
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-function Slide({ slide, active }: { slide: RetroSlide; active: boolean }) {
+/** Tamanho do número grande pelo comprimento (sempre cabe, sempre gigante). */
+const bigSize = (text: string) => {
+  const vw = text.length <= 3 ? 40 : text.length <= 5 ? 30 : text.length <= 7 ? 23 : 18;
+  return `min(${vw}vw, ${Math.round(vw * 4.6)}px)`;
+};
+
+function Slide({ slide, active, year }: { slide: RetroSlide; active: boolean; year: number }) {
   const t = RETRO_THEMES[slide.theme];
   const n = useCountUp(slide.value, active);
+  const ribbon = `${slide.ribbon ?? `BORA TREINAR ${year}`} ★ `.repeat(8);
+  const mark = slide.value != null ? retroNumber(slide.value) : String(year);
+  const titleSize = !slide.title ? "" : slide.title.length <= 5 ? "min(34vw,150px)" : slide.title.length <= 10 ? "min(19vw,92px)" : "min(13vw,64px)";
   return (
     <div className="absolute inset-0 overflow-hidden" style={{ background: `linear-gradient(160deg, ${t.from}, ${t.to})`, color: t.text }}>
+      {/* Número gigante vazado no fundo */}
+      <p
+        aria-hidden
+        className="retro-drift pointer-events-none absolute -left-6 bottom-[18%] whitespace-nowrap font-display font-extrabold leading-none opacity-[0.13]"
+        style={{ fontSize: "min(62vw, 300px)", color: "transparent", WebkitTextStroke: `3px ${t.text}` }}
+      >
+        {mark}
+      </p>
       <div aria-hidden className="retro-float absolute -right-16 top-16 size-64 rounded-full opacity-25" style={{ background: t.blob }} />
       <div aria-hidden className="retro-float absolute -bottom-10 -left-16 size-52 rounded-full opacity-20" style={{ background: t.blob, animationDelay: "-3s" }} />
-      <div aria-hidden className="retro-spin absolute -right-10 bottom-40 size-40 rounded-full border-[14px] border-dashed opacity-20" style={{ borderColor: t.accent }} />
       {slide.theme === "festa" && <Confetti />}
 
-      <div key={active ? "on" : "off"} className="relative flex h-full flex-col px-7 pb-28 pt-20">
-        <p className="retro-up text-xl font-bold leading-snug" style={{ color: t.soft }}>
+      <div key={active ? "on" : "off"} className="relative flex h-full flex-col px-6 pb-28 pt-20">
+        <p className="retro-up text-2xl font-bold leading-tight" style={{ color: t.soft }}>
           {slide.lead}
         </p>
         {slide.value != null ? (
-          <div className="retro-pop mt-2" style={{ animationDelay: "0.15s" }}>
-            <p className="font-display text-[clamp(64px,23vw,112px)] font-extrabold leading-none tabular-nums" style={{ color: t.accent }}>
+          <div className="retro-pop mt-1" style={{ animationDelay: "0.15s" }}>
+            <p className="retro-punch font-display font-extrabold leading-[0.95] tabular-nums" style={{ color: t.accent, fontSize: bigSize(retroNumber(slide.value)) }}>
               {retroNumber(n)}
             </p>
-            {slide.unit && <p className="mt-1 font-display text-4xl font-extrabold leading-tight">{slide.unit}</p>}
+            {slide.unit && <p className="font-display text-[clamp(30px,10vw,44px)] font-extrabold leading-[1.05]">{slide.unit}</p>}
           </div>
         ) : (
           slide.title && (
-            <p
-              className={`retro-pop mt-2 font-display font-extrabold leading-[1.02] ${slide.title.length <= 5 ? "text-[clamp(72px,26vw,128px)]" : slide.title.length <= 10 ? "text-[clamp(52px,17vw,84px)]" : "text-[clamp(40px,13vw,64px)]"}`}
-              style={{ color: t.accent, animationDelay: "0.15s" }}
-            >
+            <p className="retro-pop mt-1 font-display font-extrabold leading-[1]" style={{ color: t.accent, fontSize: titleSize, animationDelay: "0.15s" }}>
               {slide.title}
             </p>
           )
         )}
-        <p className="retro-up mt-5 text-xl font-medium leading-snug" style={{ animationDelay: "0.9s" }}>
+        <p className="retro-up mt-4 text-[22px] font-semibold leading-snug" style={{ animationDelay: "0.9s" }}>
           {slide.quip}
         </p>
-        <div className="mt-auto pt-6">{active && <Visual slide={slide} theme={t} />}</div>
+        {/* Faixa correndo, entre o texto e a ilustração */}
+        <div aria-hidden className="retro-up pointer-events-none relative z-10 -mx-10 mt-5 -rotate-[5deg] overflow-hidden py-1.5 shadow-lg" style={{ background: t.accent, animationDelay: "0.6s" }}>
+          <p className="retro-marquee whitespace-nowrap font-display text-xl font-extrabold tracking-wide" style={{ color: t.from }}>
+            {ribbon}
+            {ribbon}
+          </p>
+        </div>
+        <div className="relative mt-4 min-h-0 flex-1">{active && <Visual slide={slide} t={t} />}</div>
       </div>
     </div>
   );
@@ -291,7 +413,7 @@ export function RetroStories({ retro, exitHref }: { retro: Retro; exitHref: stri
           {retro.slides.map((s, k) =>
             Math.abs(k - i) <= 1 ? (
               <div key={s.id} className="absolute inset-0 transition-opacity duration-300" style={{ opacity: k === i ? 1 : 0 }} aria-hidden={k !== i}>
-                <Slide slide={s} active={k === i} />
+                <Slide slide={s} active={k === i} year={retro.year} />
               </div>
             ) : null,
           )}

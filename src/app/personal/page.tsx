@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RetroBanner } from "@/components/retro/retro-banner";
 import { CalendarDays, ChevronRight, ClipboardList, Dumbbell, FileBarChart, Inbox, Ticket, UserPlus, Users } from "lucide-react";
 import { Card, PageTitle } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
@@ -59,6 +60,7 @@ export default async function PersonalHome({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageTitle sub="Bora acompanhar a galera?">Fala, {firstName(profile.full_name)}! 👋</PageTitle>
+      <RetroBanner />
 
       <OpenWorkouts prefixes={[`bt:registro:${profile.id}:`, `bt:treino:${profile.id}:`, `bt:livre:${profile.id}:`]} />
       <InstallPrompt />

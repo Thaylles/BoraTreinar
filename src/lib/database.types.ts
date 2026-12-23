@@ -1011,6 +1011,11 @@ export type Database = {
         Args: { p_student: string };
         Returns: Json;
       };
+      /** Retrospectiva do ano de quem está logado (stories). */
+      year_review: {
+        Args: { p_year: number };
+        Returns: Json;
+      };
       training_overview: {
         Args: { p_since: string };
         Returns: Json;

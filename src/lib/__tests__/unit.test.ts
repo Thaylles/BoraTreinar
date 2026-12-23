@@ -763,3 +763,31 @@ test("importação de execuções: nomes, pasta, correspondência e duplicados",
   assert.equal(plan[3].duplicate, true);
   assert.equal(buildPlan([{ file: "x-y.gif", size: 1 }], [], "costas", null)[0].name, "X y");
 });
+
+test("retrospectiva: datas, sequências, comparações e stories", async () => {
+  const { retroYear, retroBannerYear, streaks, weightCompare, buildRetro, retroDemo } = await import("../retro.ts");
+  assert.equal(retroYear("2026-12-27"), null);
+  assert.equal(retroYear("2026-12-28"), 2026);
+  assert.equal(retroYear("2027-06-10"), 2026);
+  assert.equal(retroBannerYear("2026-12-27"), null);
+  assert.equal(retroBannerYear("2026-12-28"), 2026);
+  assert.equal(retroBannerYear("2027-01-31"), 2026);
+  assert.equal(retroBannerYear("2027-02-01"), null);
+  // 3 dias seguidos; semanas: 22/12 (seg) e 29/12 (seg) seguidas, 12/01 quebra.
+  assert.deepEqual(streaks(["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-29", "2027-01-12"]), { days: 3, weeks: 2 });
+  assert.equal(weightCompare(612_450).text, "102 elefantes");
+  assert.equal(weightCompare(5_000).text, "6 Fuscas");
+  assert.equal(weightCompare(400).text, "8 sacos de cimento");
+
+  const aluno = buildRetro(retroDemo("aluno", 2026));
+  const ids = aluno.slides.map((s) => s.id);
+  assert.equal(ids[0], "abertura");
+  assert.equal(ids.at(-1), "fim");
+  assert.ok(["treinos", "peso", "xodo", "recorde", "perfil"].every((i) => ids.includes(i)));
+  assert.equal(aluno.firstName, "Ana");
+  const personal = buildRetro(retroDemo("personal", 2026));
+  assert.ok(personal.slides.some((s) => s.id === "fichas"));
+  assert.ok(!personal.slides.some((s) => s.id === "xodo"));
+  const vazio = buildRetro({ year: 2026, name: "Zé", role: "aluno", student: null, personal: null });
+  assert.deepEqual(vazio.slides.map((s) => s.id), ["abertura", "aquecimento", "fim"]);
+});

@@ -18,6 +18,7 @@ import { cx as cn } from "~/ui/cn";
 import { Gradient, ShortcutCard } from "~/ui/extras";
 import { AchievementsCard, CardioGoalCard, LinkRequestsCard, NotificationsList, WaterCard, WeeklyGoal } from "~/components/widgets";
 import { AppUpdate } from "~/components/app-update";
+import { RetroBanner } from "~/components/retro-banner";
 import { OpenWorkouts, PendingSync } from "~/components/open-workouts";
 import { NotificationsCard } from "~/components/device-notifications";
 
@@ -100,6 +101,7 @@ export default function AlunoHome() {
   return (
     <Screen edges={[]} refreshControl={refresh}>
       <PageTitle sub="Partiu treino?">E aí, {firstName(profile.full_name)}! 💪</PageTitle>
+      {profile.role !== "personal" ? <RetroBanner /> : null}
 
       {sp.prontos !== undefined ? (
         <Alert kind="success" className="mb-4">

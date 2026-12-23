@@ -118,6 +118,51 @@ html:has(#conteudo) {
   outline-offset: 2px;
 }
 
+
+/* Retrospectiva (stories) */
+@keyframes retro-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes retro-pop {
+  0% { opacity: 0; transform: scale(0.3) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(1.12) rotate(3deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes retro-bounce {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-14px) rotate(-6deg); }
+  50% { transform: translateY(0) rotate(0); }
+  75% { transform: translateY(-6px) rotate(5deg); }
+}
+@keyframes retro-float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(18px, -26px) scale(1.08); }
+}
+@keyframes retro-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes retro-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes retro-slide {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes retro-confetti {
+  0% { transform: translateY(-10vh) rotate(0); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(720deg); opacity: 0.9; }
+}
+.retro-up { animation: retro-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.retro-pop { animation: retro-pop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.retro-bounce { animation: retro-bounce 1.6s ease-in-out infinite; }
+.retro-float { animation: retro-float 7s ease-in-out infinite; }
+.retro-spin { animation: retro-spin 24s linear infinite; }
+.retro-grow { animation: retro-grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: bottom; }
+.retro-slide { animation: retro-slide 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.retro-confetti { animation: retro-confetti linear infinite; }
+
 /* Respeita quem prefere menos movimento */
 @media (prefers-reduced-motion: reduce) {
   *,

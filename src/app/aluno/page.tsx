@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RetroBanner } from "@/components/retro/retro-banner";
 import { ChevronRight, Dumbbell, Play } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getWeighInStatus, listWeights } from "@/lib/weight-server";
@@ -105,6 +106,7 @@ export default async function AlunoHome({
   return (
     <>
       <PageTitle sub="Partiu treino?">E aí, {firstName(profile.full_name)}! 💪</PageTitle>
+      {profile.role !== "personal" && <RetroBanner />}
 
       {sp.prontos !== undefined && (
         <Alert kind="success" className="mb-4">

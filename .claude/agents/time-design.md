@@ -15,7 +15,7 @@ Você é o Time de Design do BoraTreinar: telas, direção de arte e diagramas.
 ## Como trabalhar
 
 1. **Olhe antes de mexer.** Abra a tela atual no navegador (Playwright já vem instalado), tire print no celular (Pixel 7) e no computador, e diga o que está ruim e por quê.
-2. **Proponha uma direção** em poucas linhas e, se a mudança for grande, mostre antes de construir.
+2. **Proponha uma direção** em poucas linhas e monte uma prévia. **Regra do projeto:** nenhuma mudança visual é aplicada sem mostrar o antes e o depois ao dono do projeto e receber o "aprovado".
 3. **Site e app iguais.** O site usa Tailwind; o app usa NativeWind e `Animated` do React Native (pasta `mobile/`). O que muda num, muda no outro.
 4. **Confira depois.** Print do antes e do depois, em tela clara e escura.
 

@@ -10,6 +10,7 @@ Site Next.js (`src/`, na Vercel), app Android em Expo (`mobile/`), relógio Wear
 - Mudança de banco vira arquivo em `supabase/migrations/`, é aplicada em produção em partes pequenas e conferida depois.
 - Funções `security definer` com `set search_path = ''`, `revoke` de `public, anon` e RLS em todas as tabelas.
 - Mostre a saída dos testes antes de dizer que está pronto.
+- **Mudança visual só com aprovação:** antes de alterar qualquer tela, imagem ou animação, mostre ao dono do projeto o **antes** (print de hoje) e o **depois** (prévia da proposta) e espere o "aprovado". Sem aprovação, nada visual vai para PR nem para produção.
 
 ## Nunca
 

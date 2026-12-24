@@ -1,11 +1,37 @@
 import { useState } from "react";
-import { View } from "react-native";
-import { Link } from "expo-router";
+import { Pressable, View } from "react-native";
+import { Link, type Href } from "expo-router";
+import { ArrowRight } from "lucide-react-native";
 import { friendlyError } from "@/lib/errors";
 import { AuthCard } from "~/components/auth-card";
 import { supabase } from "~/lib/supabase";
-import { Alert, Button, Text } from "~/ui";
+import { Alert, Button, Text, useTheme } from "~/ui";
 import { TextField } from "~/ui/forms";
+
+/** Um dos dois caminhos de cadastro (igual à página inicial do site): Personal em verde, Aluno em amarelo. */
+function PathButton({ href, title, hint, personal }: { href: Href; title: string; hint: string; personal?: boolean }) {
+  const t = useTheme();
+  const fg = personal ? "#fff" : t.anil900;
+  return (
+    <Link href={href} asChild>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${title}: ${hint}`}
+        className={`min-h-16 flex-row items-center gap-3 rounded-2xl px-4 py-3 active:opacity-80 ${personal ? "bg-bandeira-600" : "bg-ipe-500"}`}
+      >
+        <View className="flex-1">
+          <Text className="font-display text-lg font-bold" style={{ color: fg }}>
+            {title}
+          </Text>
+          <Text className="text-sm" style={{ color: fg, opacity: 0.9 }}>
+            {hint}
+          </Text>
+        </View>
+        <ArrowRight color={fg} size={22} />
+      </Pressable>
+    </Link>
+  );
+}
 
 export default function EntrarScreen() {
   const [email, setEmail] = useState("");
@@ -42,15 +68,11 @@ export default function EntrarScreen() {
       <Button size="lg" onPress={signIn} loading={pending} disabled={!email || !password}>
         {pending ? "Entrando…" : "Entrar"}
       </Button>
-      <View className="flex-row flex-wrap justify-center gap-1">
-        <Text className="text-sm text-muted">Não tem conta?</Text>
-        <Link href={{ pathname: "/cadastro", params: { tipo: "aluno" } }}>
-          <Text className="text-sm font-semibold text-bandeira-600">Sou aluno</Text>
-        </Link>
-        <Text className="text-sm text-muted">·</Text>
-        <Link href="/cadastro">
-          <Text className="text-sm font-semibold text-bandeira-600">Sou Personal</Text>
-        </Link>
+      <View className="gap-3 border-t border-border pt-5">
+        <Text className="text-center font-display text-lg font-bold">Ainda não tem conta?</Text>
+        <PathButton href="/cadastro" title="Sou Personal" hint="Montar fichas e cuidar dos alunos" personal />
+        <PathButton href={{ pathname: "/cadastro", params: { tipo: "aluno" } }} title="Sou Aluno" hint="Criar conta grátis" />
+        <Text className="text-center text-sm text-muted">Grátis para o aluno. O plano é do Personal.</Text>
       </View>
     </AuthCard>
   );

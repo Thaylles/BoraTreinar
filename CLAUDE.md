@@ -31,6 +31,11 @@ Site Next.js (`src/`, na Vercel), app Android em Expo (`mobile/`), relógio Wear
 
 O fluxo "App Android (APK)" roda no PR e na `main`. O push na `main` publica a Release assinada; o site e o aviso de versão nova do app leem dela.
 
+## Metodologias
+
+- **Código: ECC** → `.claude/rules/fluxo-ecc.md` e `.claude/rules/revisao.md`.
+- **Design: UI UX Pro Max** → `design-system/boratreinar/MASTER.md` (+ `pages/`) e `.claude/rules/design-ui-ux.md`.
+
 ## Times de IA
 
 Cinco agentes em `.claude/agents/`: `time-construcao`, `time-design`, `time-pesquisa`, `time-conteudo` e `time-escritorio`. Guia em `docs/times-de-ia.md`. Decisões em `docs/decisoes.md`.

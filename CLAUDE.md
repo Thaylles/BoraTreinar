@@ -22,6 +22,7 @@ Site Next.js (`src/`, na Vercel), app Android em Expo (`mobile/`), relógio Wear
 ## Comandos
 
 - Testes: `npm run -s test:unit`
+- Testes de ponta a ponta (navegador + Supabase local, nunca produção): `npm run test:e2e`. Como rodar em `e2e/README.md`. Fluxo novo ou mudado em cadastro, convite, ficha ou treino: atualize `e2e/`.
 - Tipos do site: `node_modules/.bin/tsc --noEmit -p .` (se reclamar de `.next/types`, apague `.next/types` e `.next/dev`)
 - Tipos do app: `cd mobile && node_modules/.bin/tsc --noEmit -p .`
 - Lint do site: `npx eslint <arquivos>` (o ESLint ignora `mobile/`)

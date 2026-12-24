@@ -24,12 +24,12 @@ Também dá para escrever `@time-design` no Claude Code para chamar direto. O co
 
 ## Ferramentas de cada time (opcionais)
 
-Os agentes funcionam sem instalar nada. Se quiser turbinar, instale **uma por time**, só a que for usar, sempre pelo link oficial. Não instale vários sistemas de trabalho juntos (Superpowers, gstack, BMAD, GSD e ECC): as instruções deles brigam.
+Os agentes funcionam sem instalar nada: as metodologias **ECC** (código) e **UI UX Pro Max** (design) já estão escritas no projeto, em `.claude/rules/` e `design-system/boratreinar/`. Se quiser turbinar, instale **uma por time**, só a que for usar, sempre pelo link oficial. Não instale vários sistemas de trabalho juntos (Superpowers, gstack, BMAD, GSD e ECC): as instruções deles brigam.
 
 | Time | Comece por | Comando (dentro do Claude Code) |
 |---|---|---|
-| Construção | Superpowers | `/plugin install superpowers@claude-plugins-official` |
-| Design | Impeccable | `npx impeccable install` (no terminal) e depois `/impeccable init` |
+| Construção | ECC (método já aplicado em `.claude/rules/`) | `/plugin marketplace add https://github.com/affaan-m/ECC` e `/plugin install ecc@ecc` |
+| Design | UI UX Pro Max (método já aplicado em `design-system/`) | `/plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill` e `/plugin install ui-ux-pro-max@ui-ux-pro-max-skill` |
 | Pesquisa | Firecrawl | `npx -y firecrawl-cli@latest init --all --browser` (no terminal) |
 | Conteúdo | Skills da Anthropic | `/plugin marketplace add anthropics/skills` e `/plugin install document-skills@anthropic-agent-skills` |
 | Escritório | Caveman | `/plugin marketplace add JuliusBrussee/caveman` e `/plugin install caveman@caveman` |

@@ -16,6 +16,7 @@ Baseado nas regras `common/` do ECC (github.com/affaan-m/ECC, licença MIT). Val
 - Regra de negócio pura (`src/lib/`): escreva o teste que falha, implemente até passar, depois melhore.
 - Nome do teste diz o comportamento ("não mostra ranking com menos de 5 alunos").
 - Corrija o código, não o teste (a não ser que o teste esteja errado).
+- Fluxos principais (cadastro, convite, ficha, treino) têm teste de ponta a ponta em `e2e/` (Playwright + Supabase local). Mudou um deles, atualize o teste.
 - Meta do ECC: 80% de cobertura. No BoraTreinar ainda não medimos; todo código novo em `src/lib/` sai com teste.
 
 ## 3. Revisão logo depois de escrever

@@ -217,6 +217,138 @@ function Bar({ pct, color, opacity, delay, still, radius = 6 }: { pct: number; c
   );
 }
 
+/** Muda a opacidade depois de um tempo: apaga (to < 1) ou acende (to = 1) o que está dentro. */
+function Fade({ delay, to, still, children, style }: { delay: number; to: number; still?: boolean; children?: React.ReactNode; style?: object }) {
+  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  useEffect(() => {
+    if (still) return;
+    const a = Animated.timing(v, { toValue: 1, delay, duration: 400, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [v, delay, still]);
+  const dim = to < 1;
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: v.interpolate({ inputRange: [0, 1], outputRange: [dim ? 1 : 0, to] }),
+          transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, dim ? 0.94 : 1] }) }],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Barra horizontal que enche de 0 até `pct` %. */
+function Fill({ pct, delay, duration, still, style, linear }: { pct: number; delay: number; duration: number; still?: boolean; style: object; linear?: boolean }) {
+  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  useEffect(() => {
+    if (still) return;
+    const a = Animated.timing(v, { toValue: 1, delay, duration, easing: linear ? Easing.linear : Easing.out(Easing.cubic), useNativeDriver: false });
+    a.start();
+    return () => a.stop();
+  }, [v, delay, duration, still, linear]);
+  return <Animated.View style={[style, { width: v.interpolate({ inputRange: [0, 1], outputRange: ["0%", `${pct}%`] }) }]} />;
+}
+
+type VisualOf<K> = Extract<NonNullable<RetroSlide["visual"]>, { kind: K }>;
+
+/** "Você passou X% da galera": tartarugas ficam pra trás, o troféu corre na barra. */
+function Meter({ v, t, still }: { v: VisualOf<"meter">; t: Theme; still?: boolean }) {
+  const passed = Math.round(v.value / 10);
+  const p = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    if (still || !w) return;
+    const a = Animated.timing(p, { toValue: 1, delay: 600, duration: 2000, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    a.start();
+    return () => a.stop();
+  }, [p, still, w]);
+  return (
+    <View style={{ flex: 1, minHeight: 170, justifyContent: "center", gap: 18 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        {Array.from({ length: 10 }, (_, k) => (
+          <Enter key={k} pop delay={400 + k * 60} still={still}>
+            {k < passed ? (
+              <Fade delay={1000 + k * 160} to={0.4} still={still}>
+                <Text style={{ fontSize: 27, lineHeight: 34 }}>🐢</Text>
+              </Fade>
+            ) : (
+              <Text style={{ fontSize: 27, lineHeight: 34 }}>🏃</Text>
+            )}
+          </Enter>
+        ))}
+      </View>
+      <View style={{ height: 70 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        <View style={{ position: "absolute", left: 0, right: 0, bottom: 8, height: 18, borderRadius: 9, backgroundColor: t.text, opacity: 0.25 }} />
+        <Animated.View
+          style={{ position: "absolute", left: 0, bottom: 8, height: 18, borderRadius: 9, backgroundColor: t.accent, width: p.interpolate({ inputRange: [0, 1], outputRange: [0, (w * v.value) / 100] }) }}
+        />
+        <Animated.View style={{ position: "absolute", bottom: 0, left: p.interpolate({ inputRange: [0, 1], outputRange: [-28, (w * v.value) / 100 - 28] }) }}>
+          <Loop kind="bounce" still={still}>
+            <Text style={{ fontSize: 50, lineHeight: 60 }}>🏆</Text>
+          </Loop>
+        </Animated.View>
+      </View>
+      <Enter pop delay={2400} still={still}>
+        <Text className="font-display text-5xl font-extrabold" style={{ color: t.accent, lineHeight: 56 }}>
+          {v.label}
+        </Text>
+      </Enter>
+    </View>
+  );
+}
+
+/** Quiz: o tempo corre na barrinha e, depois, o chute certo acende. */
+function Quiz({ v, t, still }: { v: VisualOf<"quiz">; t: Theme; still?: boolean }) {
+  const REVEAL = 3300;
+  return (
+    <View style={{ flex: 1, justifyContent: "center", gap: 12 }}>
+      <View style={{ height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: `${t.text}2e` }}>
+        <Fill pct={100} delay={600} duration={2600} linear still={still} style={{ height: "100%", borderRadius: 5, backgroundColor: t.accent }} />
+      </View>
+      {v.options.map((o, k) => {
+        const right = k === v.answer;
+        const row = (mark: string, color: string) => (
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingVertical: 14 }}>
+            <Text className="font-display text-4xl font-extrabold" style={{ color, lineHeight: 44 }}>
+              {o}
+            </Text>
+            <Enter pop delay={REVEAL + 200} still={still}>
+              <Text style={{ fontSize: 34, lineHeight: 42 }}>{mark}</Text>
+            </Enter>
+          </View>
+        );
+        const box = { borderRadius: 24, overflow: "hidden", backgroundColor: `${t.text}21` } as const;
+        return (
+          <Enter key={k} delay={400 + k * 180} still={still}>
+            {right ? (
+              <View style={box}>
+                {row("", t.text)}
+                <Fade delay={REVEAL} to={1} still={still} style={{ position: "absolute", inset: 0, backgroundColor: t.accent }}>
+                  {row("✅", t.from)}
+                </Fade>
+              </View>
+            ) : (
+              <Fade delay={REVEAL} to={0.35} still={still} style={box}>
+                {row("❌", t.text)}
+              </Fade>
+            )}
+          </Enter>
+        );
+      })}
+      <Enter pop delay={REVEAL + 400} still={still}>
+        <Text className="text-center font-display text-2xl font-extrabold" style={{ color: t.text }}>
+          Próximo story: a resposta! 👉
+        </Text>
+      </Enter>
+    </View>
+  );
+}
+
 function Visual({ slide, t, still }: { slide: RetroSlide; t: Theme; still?: boolean }) {
   const v = slide.visual;
   if (!v) return null;
@@ -232,30 +364,7 @@ function Visual({ slide, t, still }: { slide: RetroSlide; t: Theme; still?: bool
         </Enter>
       </View>
     );
-  if (v.kind === "stack") {
-    const shown = Math.min(v.count, 30);
-    const size = shown <= 8 ? 58 : shown <= 16 ? 46 : 38;
-    return (
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
-          {Array.from({ length: shown }, (_, i) => (
-            <Enter key={i} pop delay={500 + i * 45} still={still}>
-              <Loop kind="wiggle" delay={(i % 5) * 150} still={still}>
-                <Text style={{ fontSize: size, lineHeight: size * 1.2 }}>{v.emoji}</Text>
-              </Loop>
-            </Enter>
-          ))}
-        </View>
-        {v.count > shown ? (
-          <Enter pop delay={600 + shown * 45} still={still}>
-            <Text className="mt-1 font-display text-5xl font-extrabold" style={{ color: t.accent, lineHeight: 56 }}>
-              × {retroNumber(v.count)}
-            </Text>
-          </Enter>
-        ) : null}
-      </View>
-    );
-  }
+  if (v.kind === "stack") return <Stack v={v} t={t} still={still} />;
   if (v.kind === "bars") {
     const hi = Math.max(1, ...v.values);
     return (
@@ -344,6 +453,60 @@ function Visual({ slide, t, still }: { slide: RetroSlide; t: Theme; still?: bool
     );
   }
   if (v.kind === "track") return <Track v={v} t={t} still={still} />;
+  if (v.kind === "meter") return <Meter v={v} t={t} still={still} />;
+  if (v.kind === "quiz") return <Quiz v={v} t={t} still={still} />;
+  if (v.kind === "badges") {
+    const big = v.items.length <= 4;
+    return (
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }}>
+          {v.items.map((b, i) => (
+            <Enter key={i} pop delay={500 + i * 180} still={still} style={{ width: big ? "48.5%" : "31.8%" }}>
+              <View style={{ alignItems: "center", gap: 4, borderRadius: 24, paddingVertical: 10, paddingHorizontal: 4, backgroundColor: `${t.text}1f` }}>
+                <Loop kind="wiggle" delay={(i % 3) * 200} still={still}>
+                  <Text style={{ fontSize: big ? 58 : 42, lineHeight: big ? 68 : 50 }}>{b.emoji}</Text>
+                </Loop>
+                <Text className="text-center text-xs font-bold" style={{ color: t.soft }} numberOfLines={2}>
+                  {b.title}
+                </Text>
+              </View>
+            </Enter>
+          ))}
+        </View>
+      </View>
+    );
+  }
+  if (v.kind === "versus") {
+    const card = (c: typeof v.left, delay: number, hi: boolean) => (
+      <Enter pop delay={delay} still={still} style={{ width: "43%" }}>
+        <View style={{ alignItems: "center", gap: 2, borderRadius: 28, paddingVertical: 18, paddingHorizontal: 6, backgroundColor: hi ? t.accent : `${t.text}24` }}>
+          <Loop kind="lift" still={still}>
+            <Text style={{ fontSize: 72, lineHeight: 84 }}>{c.emoji}</Text>
+          </Loop>
+          <Text className="font-display font-extrabold" style={{ color: hi ? t.from : t.text, fontSize: 36, lineHeight: 42 }} numberOfLines={1} adjustsFontSizeToFit>
+            {c.value}
+          </Text>
+          <Text className="text-sm font-bold uppercase" style={{ color: hi ? t.from : t.text, opacity: 0.8 }}>
+            {c.label}
+          </Text>
+        </View>
+      </Enter>
+    );
+    return (
+      <View style={{ flex: 1, minHeight: 200, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Rays color={t.accent} size={460} still={still} />
+        {card(v.left, 500, false)}
+        <Enter pop delay={1000} still={still}>
+          <Loop kind="pulse" still={still}>
+            <Text className="font-display font-extrabold" style={{ color: t.accent, fontSize: 36, lineHeight: 44 }}>
+              →
+            </Text>
+          </Loop>
+        </Enter>
+        {card(v.right, 1300, true)}
+      </View>
+    );
+  }
   const summary = v.kind === "summary";
   const medals = ["🥇", "🥈", "🥉"];
   return (
@@ -380,8 +543,49 @@ function Visual({ slide, t, still }: { slide: RetroSlide; t: Theme; still?: bool
   );
 }
 
+/** Pilha de emojis: o tamanho de cada um sai do espaço que sobrou, para nunca subir na faixa. */
+function Stack({ v, t, still }: { v: VisualOf<"stack">; t: Theme; still?: boolean }) {
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const shown = Math.min(v.count, 24);
+  const extra = v.count > shown ? 62 : 0;
+  let cell = 30;
+  if (box) {
+    for (const c of [72, 64, 56, 50, 44, 40, 36, 32, 28]) {
+      const cols = Math.max(1, Math.floor(box.w / c));
+      if (Math.ceil(shown / cols) * c + extra <= box.h) {
+        cell = c;
+        break;
+      }
+    }
+  }
+  return (
+    <View style={{ flex: 1, justifyContent: "flex-end" }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {box ? (
+        <>
+          <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+            {Array.from({ length: shown }, (_, i) => (
+              <Enter key={i} pop delay={500 + i * 45} still={still} style={{ width: cell, height: cell, alignItems: "center", justifyContent: "center" }}>
+                <Loop kind="wiggle" delay={(i % 5) * 150} still={still}>
+                  <Text style={{ fontSize: Math.round(cell * 0.72), lineHeight: Math.round(cell * 0.9) }}>{v.emoji}</Text>
+                </Loop>
+              </Enter>
+            ))}
+          </View>
+          {extra ? (
+            <Enter pop delay={600 + shown * 45} still={still}>
+              <Text className="mt-1 font-display text-5xl font-extrabold" style={{ color: t.accent, lineHeight: 56 }}>
+                × {retroNumber(v.count)}
+              </Text>
+            </Enter>
+          ) : null}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 /** Pista: o bonequinho corre até a bandeirada. */
-function Track({ v, t, still }: { v: Extract<NonNullable<RetroSlide["visual"]>, { kind: "track" }>; t: Theme; still?: boolean }) {
+function Track({ v, t, still }: { v: VisualOf<"track">; t: Theme; still?: boolean }) {
   const p = useRef(new Animated.Value(still ? 1 : 0)).current;
   const [w, setW] = useState(0);
   useEffect(() => {

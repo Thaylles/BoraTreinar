@@ -29,6 +29,19 @@ export type RetroStudentRaw = {
   cardioTop?: string | null;
   /** Aparelho que mais evoluiu desde o primeiro uso no BoraTreinar. */
   evolution?: { name: string; first: number; best: number; since: string } | null;
+  /** Conquistas do ano (as mais recentes, até 9). */
+  achievementsList?: { emoji: string; title: string }[];
+  /** Treinou mais que X% dos alunos (null com poucos alunos na conta). */
+  percentile?: number | null;
+  /** Séries por grupo muscular. */
+  groups?: Record<string, number>;
+  longest?: { minutes: number; date: string } | null;
+  earliest?: { time: string; date: string } | null;
+  latest?: { time: string; date: string } | null;
+  first?: { date: string; plan: string | null } | null;
+  last?: { date: string; plan: string | null } | null;
+  /** Aulas marcadas com o Personal no ano. */
+  classes?: number;
 };
 
 export type RetroPersonalRaw = {
@@ -42,6 +55,12 @@ export type RetroPersonalRaw = {
   prs: number;
   topStudentSessions: number;
   months: number[];
+  /** Treinos dos alunos por hora do dia (0 a 23). */
+  hours?: number[];
+  /** Maior recorde da turma (sem o nome do aluno). */
+  topPr?: { name: string; load: number } | null;
+  /** Aulas dadas no ano. */
+  classes?: number;
 };
 
 export type RetroRaw = {
@@ -78,7 +97,17 @@ export type RetroVisual =
   /** Carga do primeiro treino até a melhor, com o ganho em %. */
   | { kind: "evolution"; from: number; to: number; fromLabel: string; toLabel: string }
   /** Bonequinho correndo numa pista até a marca. */
-  | { kind: "track"; emoji: string; label: string };
+  | { kind: "track"; emoji: string; label: string }
+  /** Medalhas aparecendo uma a uma. */
+  | { kind: "badges"; items: { emoji: string; title: string }[] }
+  /** Barra que enche até `value` % ("você passou X% da galera"). */
+  | { kind: "meter"; value: number; label: string }
+  /** Dois cartões lado a lado (primeiro × último, mais cedo × mais tarde). */
+  | { kind: "versus"; left: RetroCard; right: RetroCard }
+  /** Três chutes; a resposta certa acende depois de uns segundos. */
+  | { kind: "quiz"; options: string[]; answer: number };
+
+export type RetroCard = { emoji: string; label: string; value: string };
 
 export type RetroSlide = {
   id: string;
@@ -187,6 +216,34 @@ const MONTHS_OF = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "
 /** "agosto de 2026" a partir de AAAA-MM-DD. */
 const monthYear = (d: string) => `${MONTHS_OF[Number(d.slice(5, 7)) - 1]} de ${d.slice(0, 4)}`;
 
+/** "23 de dezembro" a partir de AAAA-MM-DD. */
+const dayMonth = (d: string) => `${Number(d.slice(8, 10))} de ${MONTHS_OF[Number(d.slice(5, 7)) - 1]}`;
+/** "23/12" a partir de AAAA-MM-DD. */
+const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+
+/** Três chutes para o quiz, em ordem crescente; a posição da resposta muda com o número. */
+export function quizOptions(n: number): { options: string[]; answer: number } {
+  const answer = n % 3;
+  const mult = [[1, 1.3, 1.7], [0.65, 1, 1.4], [0.5, 0.75, 1]][answer];
+  const vals = mult.map((m) => Math.max(1, Math.round(n * m)));
+  for (let k = 1; k < 3; k++) if (vals[k] <= vals[k - 1]) vals[k] = vals[k - 1] + 1;
+  return { options: vals.map(nf), answer: vals.indexOf(n) };
+}
+
+/** Grupos que todo mundo deveria treinar (para achar o esquecido). */
+const MAIN_GROUPS = ["peito", "costas", "ombros", "biceps", "triceps", "quadriceps", "posterior", "gluteos", "panturrilha"];
+
+/** Grupo muscular menos treinado do ano, se o aluno treinou o bastante para a piada fazer sentido. */
+export function forgottenGroup(groups: Record<string, number> | undefined): { key: string; sets: number } | null {
+  if (!groups) return null;
+  const total = Object.values(groups).reduce((a, b) => a + b, 0);
+  if (total < 60) return null;
+  const top = Math.max(...Object.values(groups));
+  const [key, sets] = MAIN_GROUPS.map((g) => [g, groups[g] ?? 0] as const).sort((a, b) => a[1] - b[1])[0];
+  return sets * 3 <= top ? { key, sets } : null;
+}
+
 /** Maior sequência de dias seguidos e de semanas seguidas (segunda a domingo) com treino. */
 export function streaks(dates: string[]): { days: number; weeks: number } {
   const ds = [...new Set(dates)].sort();
@@ -253,6 +310,20 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
   const tag = `#RetrospectivaBoraTreinar ${year}`;
   const { days, weeks } = streaks(s.dates);
 
+  if (!own && s.sessions >= 5) {
+    const q = quizOptions(s.sessions);
+    out.push({
+      id: "quiz",
+      theme: "amarelo",
+      ribbon: "QUIZ",
+      lead: `Valendo! Quantas vezes você treinou em ${year}?`,
+      title: "Chuta aí 🤔",
+      quip: "A resposta aparece em 3, 2, 1…",
+      visual: { kind: "quiz", ...q },
+      share: `Quantas vezes você acha que eu treinei em ${year}? ${q.options.join(", ")}… Resposta: ${nf(s.sessions)}! ${tag}`,
+    });
+  }
+
   out.push({
     id: "treinos",
     theme: "verde",
@@ -265,6 +336,26 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     share: `Em ${year} eu treinei ${nf(s.sessions)} ${plural(s.sessions, "vez", "vezes")} com o BoraTreinar! ${tag}`,
   });
   if (own) return out;
+
+  if (s.percentile != null && s.percentile >= 25) {
+    const pct = s.percentile;
+    out.push({
+      id: "ranking",
+      theme: "noite",
+      ribbon: "RANKING",
+      lead: "Você treinou mais que",
+      value: pct,
+      unit: "% da galera do BoraTreinar",
+      quip:
+        pct >= 90
+          ? "Top 10%. Pode colocar no currículo. 😎"
+          : pct >= 50
+            ? "Mais da metade da galera comendo poeira. 💨"
+            : "E todo mundo que ficou pra trás tá se perguntando como. 💪",
+      visual: { kind: "meter", value: pct, label: pct >= 90 ? "TOP 10%" : `TOP ${100 - pct}%` },
+      share: `Treinei mais que ${pct}% da galera do BoraTreinar em ${year}! ${tag}`,
+    });
+  }
 
   if (s.minutes >= 60) {
     const games = Math.floor(s.minutes / 90);
@@ -376,6 +467,45 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     });
   }
 
+  const badges = s.achievementsList ?? [];
+  if (s.achievements > 0 && badges.length) {
+    out.push({
+      id: "conquistas",
+      theme: "verde",
+      ribbon: "CONQUISTAS",
+      lead: "Na sua estante de troféus",
+      value: s.achievements,
+      unit: plural(s.achievements, "conquista nova", "conquistas novas"),
+      quip: s.achievements >= 10 ? "Medalha não paga boleto, mas enfeita o perfil. 🏅" : "Cada uma suada, nenhuma comprada. 🏅",
+      visual: { kind: "badges", items: badges.slice(0, 9) },
+      share: `Desbloqueei ${nf(s.achievements)} ${plural(s.achievements, "conquista", "conquistas")} no BoraTreinar em ${year}! 🏅 ${tag}`,
+    });
+  }
+
+  if (s.longest && s.longest.minutes >= 30) {
+    const L = s.longest;
+    const early = s.earliest && Number(s.earliest.time.slice(0, 2)) < 6 ? ` E às ${s.earliest.time} da manhã? Quem é você? 👀` : "";
+    const late = !early && s.latest && Number(s.latest.time.slice(0, 2)) >= 22 ? ` E às ${s.latest.time}? A academia já tava apagando a luz. 🦉` : "";
+    out.push({
+      id: "longo",
+      theme: "noite",
+      ribbon: "MARATONA",
+      lead: `Seu treino mais longo foi em ${dayMonth(L.date)}`,
+      value: L.minutes,
+      unit: "minutos sem parar",
+      quip: `${L.minutes >= 120 ? "Isso não é treino, é expediente com hora extra. 😅" : "Foco total, celular no bolso (ou quase)."}${early || late}`,
+      visual:
+        s.earliest && s.latest && s.earliest.time !== s.latest.time
+          ? {
+              kind: "versus",
+              left: { emoji: "🌅", label: "mais cedo", value: s.earliest.time },
+              right: { emoji: "🌙", label: "mais tarde", value: s.latest.time },
+            }
+          : { kind: "emoji", emoji: "⏳" },
+      share: `Meu treino mais longo de ${year}: ${nf(L.minutes)} minutos! ${tag}`,
+    });
+  }
+
   const dayIdx = s.weekdays.indexOf(Math.max(...s.weekdays));
   const persona = timePersona(s.hours, s.sessions);
   if (s.sessions >= 3 && dayIdx >= 0) {
@@ -428,6 +558,21 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     });
   }
 
+  const lazy = forgottenGroup(s.groups);
+  if (lazy) {
+    const label = GROUPS[lazy.key]?.label ?? lazy.key;
+    out.push({
+      id: "esquecido",
+      theme: "verde",
+      ribbon: "CADÊ VOCÊ?",
+      lead: "O grupo muscular mais esquecido do ano",
+      title: label,
+      quip: `${label}, a gente precisa conversar. 😅 ${lazy.sets ? `Só ${nf(lazy.sets)} ${plural(lazy.sets, "série", "séries")} no ano inteiro.` : "Nenhuma série no ano inteiro."} Em ${year + 1} ela volta!`,
+      visual: { kind: "emoji", emoji: "🕸️" },
+      share: `Meu grupo muscular esquecido de ${year}: ${label}. Em ${year + 1} eu prometo! 🕸️ ${tag}`,
+    });
+  }
+
   if (s.cardio && s.cardio.minutes >= 10) {
     const { km, minutes } = s.cardio;
     const useH = minutes >= 120;
@@ -452,6 +597,39 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
       ribbon: "CARDIO",
       visual: { kind: "track", emoji: "🏃", label: distance || `${nf(minutes)} min` },
       share: `${useH ? `${nf1(minutes / 60)} horas` : `${nf(minutes)} minutos`} de cardio em ${year}${km >= 1 ? ` e ${nf1(km)} km` : ""}! 🏃 ${tag}`,
+    });
+  }
+
+  if (s.first && s.last && s.first.date !== s.last.date) {
+    const d = daysBetween(s.first.date, s.last.date);
+    out.push({
+      id: "comeco",
+      theme: "anil",
+      ribbon: "ONDE TUDO COMEÇOU",
+      lead: "Do primeiro ao último treino do ano",
+      value: d,
+      unit: plural(d, "dia de história", "dias de história"),
+      quip: `Começou em ${dayMonth(s.first.date)}${s.first.plan ? ` com o ${s.first.plan}` : ""} e chegou até aqui. Que jornada! 🎬`,
+      visual: {
+        kind: "versus",
+        left: { emoji: "🐣", label: "primeiro", value: ddmm(s.first.date) },
+        right: { emoji: "🦁", label: "último", value: ddmm(s.last.date) },
+      },
+      share: `${nf(d)} dias entre meu primeiro e meu último treino de ${year}. Do 🐣 ao 🦁! ${tag}`,
+    });
+  }
+
+  if (s.classes && s.classes > 0) {
+    out.push({
+      id: "aulas",
+      theme: "amarelo",
+      ribbon: "AULA MARCADA",
+      lead: s.coach ? `Aulas com ${s.coach} no ano` : "Aulas com seu Personal no ano",
+      value: s.classes,
+      unit: plural(s.classes, "aula", "aulas"),
+      quip: s.classes >= 20 ? "Pontualidade que até o Personal elogia. ⏰" : "Cada aula, um passo a mais. E um \"só mais uma série\". 😅",
+      visual: { kind: "stack", emoji: "📅", count: s.classes },
+      share: `${nf(s.classes)} ${plural(s.classes, "aula", "aulas")} com ${s.coach ?? "meu Personal"} em ${year}! ${tag}`,
     });
   }
 
@@ -500,6 +678,19 @@ function personalSlides(year: number, p: RetroPersonalRaw): RetroSlide[] {
       visual: { kind: "stack", emoji: "📋", count: p.plans },
       share: `Montei ${p.plans} fichas de treino em ${year}. ${tag}`,
     });
+  if (p.sessions >= 5) {
+    const q = quizOptions(p.sessions);
+    out.push({
+      id: "quiz",
+      theme: "verde",
+      ribbon: "QUIZ",
+      lead: "Valendo! Quantas vezes seus alunos treinaram?",
+      title: "Chuta aí 🤔",
+      quip: "A resposta aparece em 3, 2, 1…",
+      visual: { kind: "quiz", ...q },
+      share: `Quantas vezes meus alunos treinaram em ${year}? ${q.options.join(", ")}… Resposta: ${nf(p.sessions)}! ${tag}`,
+    });
+  }
   if (p.sessions > 0) {
     const best = p.months.indexOf(Math.max(...p.months));
     out.push({
@@ -511,6 +702,27 @@ function personalSlides(year: number, p: RetroPersonalRaw): RetroSlide[] {
       quip: `Cada treino, um "bora" seu ecoando na cabeça deles. ${MONTHS_LONG[best]} foi o mês mais animado.`,
       visual: { kind: "bars", values: p.months, labels: MONTHS_SHORT.map((m) => m[0].toUpperCase()), highlight: best },
       share: `Meus alunos treinaram ${p.sessions} vezes em ${year}! ${tag}`,
+    });
+  }
+  const hrs = p.hours ?? [];
+  if (hrs.reduce((a, b) => a + b, 0) >= 10) {
+    const peak = hrs.indexOf(Math.max(...hrs));
+    const range = Array.from({ length: 18 }, (_, k) => k + 5); // 5h às 22h
+    const when = peak < 12 ? "da manhã" : peak < 18 ? "da tarde" : "da noite";
+    out.push({
+      id: "pico",
+      theme: "amarelo",
+      ribbon: "HORA DO RUSH",
+      lead: "O horário de pico da sua turma",
+      title: `${peak}h ${when}`,
+      quip:
+        peak < 8
+          ? "Seus alunos treinam antes do sol. Isso é influência sua? ☀️"
+          : peak >= 18
+            ? "Depois do expediente, todo mundo lembra de você. 🌙"
+            : "Nessa hora a academia vira sua sala de aula. 📣",
+      visual: { kind: "bars", values: range.map((h) => hrs[h] ?? 0), labels: range.map((h) => (h % 3 === 0 ? `${h}h` : "")), highlight: range.indexOf(peak) },
+      share: `O horário de pico dos meus alunos em ${year}: ${peak}h. ${tag}`,
     });
   }
   if (p.volume > 0) {
@@ -539,6 +751,32 @@ function personalSlides(year: number, p: RetroPersonalRaw): RetroSlide[] {
           : "Cada recorde tem um dedo seu. 🏆",
       visual: { kind: "emoji", emoji: "🏆" },
       share: `Minha turma bateu ${p.prs} recordes em ${year}! ${tag}`,
+    });
+  if (p.topPr && p.topPr.load > 0) {
+    const cmp = loadCompare(p.topPr.load);
+    out.push({
+      id: "recorde-turma",
+      theme: "festa",
+      ribbon: "RECORDE DA TURMA",
+      lead: `O maior recorde da sua turma, no ${p.topPr.name}`,
+      value: p.topPr.load,
+      unit: "kg de uma vez",
+      quip: `O peso de ${cmp.text}. Quem foi? Fica entre você e essa pessoa. 🤫`,
+      visual: { kind: "equals", left: "🏋️", right: cmp.emoji, count: Math.min(cmp.count, 6), caption: cmp.text },
+      share: `Um aluno meu levantou ${nf1(p.topPr.load)} kg no ${p.topPr.name} em ${year}: ${cmp.text}! ${tag}`,
+    });
+  }
+  if (p.classes && p.classes > 0)
+    out.push({
+      id: "aulas-dadas",
+      theme: "anil",
+      ribbon: "AULA DADA",
+      lead: "Na agenda do ano",
+      value: p.classes,
+      unit: plural(p.classes, "aula dada", "aulas dadas"),
+      quip: p.classes >= 100 ? "Sua voz contando \"mais 3!\" já virou trilha sonora. 🎶" : "Cada aula, um aluno mais forte. 💪",
+      visual: { kind: "stack", emoji: "📅", count: p.classes },
+      share: `Dei ${nf(p.classes)} aulas em ${year}! ${tag}`,
     });
   return out;
 }
@@ -676,6 +914,25 @@ export function retroDemo(kind: "aluno" | "personal", year: number): RetroRaw {
     mostTime: { name: "Supino reto com barra", minutes: 1130 },
     cardioTop: "Esteira",
     evolution: { name: "Agachamento livre", first: 40, best: 92.5, since: `${year}-02-03` },
+    achievementsList: [
+      { emoji: "🔥", title: "Semana perfeita" },
+      { emoji: "🏆", title: "Primeiro recorde" },
+      { emoji: "💯", title: "100 treinos" },
+      { emoji: "🌅", title: "Madrugador" },
+      { emoji: "🦵", title: "Dia de perna" },
+      { emoji: "🏃", title: "Maratonista" },
+      { emoji: "💪", title: "Mil séries" },
+      { emoji: "⚡", title: "Sequência de 10" },
+      { emoji: "🎯", title: "Meta batida" },
+    ],
+    percentile: 87,
+    groups: { peito: 640, costas: 590, ombros: 410, biceps: 380, triceps: 350, quadriceps: 420, posterior: 260, gluteos: 180, panturrilha: 38 },
+    longest: { minutes: 142, date: `${year}-03-15` },
+    earliest: { time: "05:12", date: `${year}-06-03` },
+    latest: { time: "22:40", date: `${year}-09-19` },
+    first: { date: `${year}-01-02`, plan: "Treino A" },
+    last: { date: `${year}-12-22`, plan: "Treino C" },
+    classes: 48,
   };
   if (kind === "aluno") return { year, name: "Ana Souza", role: "aluno", student, personal: null };
   return {
@@ -694,6 +951,9 @@ export function retroDemo(kind: "aluno" | "personal", year: number): RetroRaw {
       prs: 412,
       topStudentSessions: 168,
       months: [98, 120, 151, 160, 149, 140, 155, 171, 168, 180, 197, 185],
+      hours: [0, 0, 0, 0, 0, 12, 88, 190, 240, 160, 70, 40, 22, 18, 25, 48, 90, 180, 230, 205, 120, 50, 16, 0],
+      topPr: { name: "Leg press 45°", load: 320 },
+      classes: 612,
     },
   };
 }

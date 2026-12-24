@@ -765,7 +765,7 @@ test("importação de execuções: nomes, pasta, correspondência e duplicados",
 });
 
 test("retrospectiva: datas, sequências, comparações e stories", async () => {
-  const { retroYear, retroBannerYear, streaks, weightCompare, loadCompare, buildRetro, retroDemo } = await import("../retro.ts");
+  const { retroYear, retroBannerYear, streaks, weightCompare, loadCompare, quizOptions, forgottenGroup, buildRetro, retroDemo } = await import("../retro.ts");
   assert.equal(retroYear("2026-12-27"), null);
   assert.equal(retroYear("2026-12-28"), 2026);
   assert.equal(retroYear("2027-06-10"), 2026);
@@ -787,6 +787,21 @@ test("retrospectiva: datas, sequências, comparações e stories", async () => {
   const evo = aluno.slides.find((x) => x.id === "evolucao")!;
   assert.equal(evo.value, 131); // 40 → 92,5 kg
   assert.match(evo.quip, /fevereiro de 2026/);
+  // Itens extras: quiz antes do número, ranking, conquistas, treino longo, esquecido, começo, aulas.
+  assert.ok(["quiz", "ranking", "conquistas", "longo", "esquecido", "comeco", "aulas"].every((i) => ids.includes(i)));
+  assert.equal(ids.indexOf("quiz") + 1, ids.indexOf("treinos"));
+  assert.match(aluno.slides.find((x) => x.id === "longo")!.quip, /05:12/);
+  assert.equal(aluno.slides.find((x) => x.id === "esquecido")!.title, "Panturrilha");
+  assert.equal(aluno.slides.find((x) => x.id === "comeco")!.value, 354);
+  for (const n of [5, 6, 7, 8, 142, 1874]) {
+    const q = quizOptions(n);
+    assert.equal(q.options.length, 3);
+    assert.equal(q.options[q.answer], n.toLocaleString("pt-BR"));
+    assert.equal(new Set(q.options).size, 3);
+  }
+  assert.equal(forgottenGroup({ peito: 10 }), null); // treinou pouco: sem piada
+  assert.deepEqual(forgottenGroup({ peito: 100, costas: 90, ombros: 80, biceps: 70, triceps: 60, quadriceps: 90, posterior: 50, gluteos: 40, panturrilha: 5 }), { key: "panturrilha", sets: 5 });
+  assert.equal(forgottenGroup({ peito: 50, costas: 50, ombros: 50, biceps: 50, triceps: 50, quadriceps: 50, posterior: 50, gluteos: 50, panturrilha: 50 }), null); // equilibrado
   assert.equal(loadCompare(280).text, "um piano");
   assert.equal(loadCompare(1000).text, "2 vacas");
   assert.equal(loadCompare(5).text, "uma melancia");
@@ -797,7 +812,8 @@ test("retrospectiva: datas, sequências, comparações e stories", async () => {
   assert.ok(buildRetro(antigo).slides.some((x) => x.id === "pesado"));
   assert.equal(aluno.firstName, "Ana");
   const personal = buildRetro(retroDemo("personal", 2026));
-  assert.ok(personal.slides.some((s) => s.id === "fichas"));
+  assert.ok(["fichas", "quiz", "pico", "recorde-turma", "aulas-dadas"].every((i) => personal.slides.some((s) => s.id === i)));
+  assert.equal(personal.slides.find((s) => s.id === "pico")!.title, "8h da manhã");
   assert.ok(!personal.slides.some((s) => s.id === "xodo"));
   const vazio = buildRetro({ year: 2026, name: "Zé", role: "aluno", student: null, personal: null });
   assert.deepEqual(vazio.slides.map((s) => s.id), ["abertura", "aquecimento", "fim"]);

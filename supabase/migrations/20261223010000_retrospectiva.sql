@@ -14,6 +14,9 @@ declare
   y0 timestamptz;
   y1 timestamptz;
   me record;
+  d0 date := make_date(p_year, 1, 1);
+  d1 date := make_date(p_year, 12, 31);
+  today date := (now() at time zone 'America/Sao_Paulo')::date;
   student jsonb := null;
   coach jsonb := null;
 begin
@@ -26,7 +29,7 @@ begin
 
   -- ── Aluno ────────────────────────────────────────────────────
   with s as (
-    select ws.id, ws.duration_seconds, (ws.started_at at time zone 'America/Sao_Paulo') as local
+    select ws.id, ws.duration_seconds, ws.plan_name, (ws.started_at at time zone 'America/Sao_Paulo') as local
     from public.workout_sessions ws
     where ws.student_id = uid and ws.started_at >= y0 and ws.started_at < y1
   ),
@@ -117,7 +120,34 @@ begin
                   order by (best - first) / first desc, best - first desc limit 1),
     'coachPlans', (select count(*) from public.workout_plans wp
                    where wp.student_id = uid and wp.created_by is distinct from uid
-                     and wp.created_at >= y0 and wp.created_at < y1)
+                     and wp.created_at >= y0 and wp.created_at < y1),
+    -- Conquistas do ano (as mais recentes primeiro).
+    'achievementsList', (select coalesce(jsonb_agg(jsonb_build_object('emoji', emoji, 'title', title)), '[]'::jsonb) from (
+                           select a.emoji, a.title from public.student_achievements sa
+                           join public.achievements a on a.code = sa.code
+                           where sa.student_id = uid and sa.unlocked_at >= y0 and sa.unlocked_at < y1
+                           order by sa.unlocked_at desc limit 9) x),
+    -- Mais treinos que X% dos alunos que treinaram no ano (só com 5 ou mais alunos na conta).
+    'percentile', (select case when count(*) >= 5
+                     then round(100.0 * count(*) filter (where c.n < (select count(*) from s)) / count(*)) end
+                   from (select ws.student_id, count(*) as n from public.workout_sessions ws
+                         join public.profiles p on p.id = ws.student_id and p.role = 'aluno'
+                         where ws.started_at >= y0 and ws.started_at < y1 group by 1) c),
+    'groups', (select coalesce(jsonb_object_agg(grp, n), '{}'::jsonb) from (
+                 select grp, count(*) as n from st where grp is not null and grp <> 'cardio' group by grp) x),
+    'longest', (select jsonb_build_object('minutes', round(duration_seconds / 60.0), 'date', to_char(local, 'YYYY-MM-DD'))
+                from s where duration_seconds between 600 and 14400 order by duration_seconds desc limit 1),
+    'earliest', (select jsonb_build_object('time', to_char(local, 'HH24:MI'), 'date', to_char(local, 'YYYY-MM-DD'))
+                 from s order by local::time asc limit 1),
+    'latest', (select jsonb_build_object('time', to_char(local, 'HH24:MI'), 'date', to_char(local, 'YYYY-MM-DD'))
+               from s order by local::time desc limit 1),
+    'first', (select jsonb_build_object('date', to_char(local, 'YYYY-MM-DD'), 'plan', plan_name) from s order by local asc limit 1),
+    'last', (select jsonb_build_object('date', to_char(local, 'YYYY-MM-DD'), 'plan', plan_name) from s order by local desc limit 1),
+    -- Aulas marcadas com o Personal no ano, até hoje (sem as desmarcadas).
+    'classes', (select count(*) from public.class_schedules cs
+                cross join lateral generate_series(greatest(cs.starts_on, d0), least(coalesce(cs.ends_on, d1), d1, today), interval '1 day') g
+                where cs.student_id = uid and extract(dow from g) = cs.weekday
+                  and not exists (select 1 from public.class_exceptions ce where ce.schedule_id = cs.id and ce.on_date = g::date))
   ) into student;
 
   -- ── Personal ─────────────────────────────────────────────────
@@ -128,14 +158,15 @@ begin
       where ps.personal_id = uid and ps.created_at < y1 and (ps.ended_at is null or ps.ended_at >= y0)
     ),
     s as (
-      select ws.id, ws.student_id
+      select ws.id, ws.student_id, (ws.started_at at time zone 'America/Sao_Paulo') as local
       from public.workout_sessions ws
       join (select distinct student_id from links) l on l.student_id = ws.student_id
       where ws.started_at >= y0 and ws.started_at < y1
     ),
     st as (
-      select ss.load_kg, ss.reps, ss.is_pr
+      select ss.load_kg, ss.reps, ss.is_pr, e.name
       from public.session_sets ss join s on s.id = ss.session_id
+      left join public.equipment e on e.id = ss.equipment_id
       where ss.done
     )
     select jsonb_build_object(
@@ -152,7 +183,15 @@ begin
       'topStudentSessions', (select coalesce(max(n), 0) from (select count(*) as n from s group by student_id) x),
       'months', (select jsonb_agg(coalesce(c, 0) order by m) from generate_series(1, 12) m
                  left join (select extract(month from ws.started_at at time zone 'America/Sao_Paulo')::int as mm, count(*) as c
-                            from public.workout_sessions ws join s on s.id = ws.id group by 1) x on x.mm = m)
+                            from public.workout_sessions ws join s on s.id = ws.id group by 1) x on x.mm = m),
+      'hours', (select jsonb_agg(coalesce(c, 0) order by h) from generate_series(0, 23) h
+                left join (select extract(hour from local)::int as hh, count(*) as c from s group by 1) x on x.hh = h),
+      'topPr', (select jsonb_build_object('name', name, 'load', load_kg) from st
+                where is_pr and load_kg > 0 and name is not null order by load_kg desc limit 1),
+      'classes', (select count(*) from public.class_schedules cs
+                  cross join lateral generate_series(greatest(cs.starts_on, d0), least(coalesce(cs.ends_on, d1), d1, today), interval '1 day') g
+                  where cs.personal_id = uid and extract(dow from g) = cs.weekday
+                    and not exists (select 1 from public.class_exceptions ce where ce.schedule_id = cs.id and ce.on_date = g::date))
     ) into coach;
   end if;
 

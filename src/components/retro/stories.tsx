@@ -212,6 +212,114 @@ function Visual({ slide, t }: { slide: RetroSlide; t: Theme }) {
         </p>
       </div>
     );
+  if (v.kind === "badges") {
+    const big = v.items.length <= 4;
+    return (
+      <div aria-hidden className={`grid h-full content-center gap-2.5 ${big ? "grid-cols-2" : "grid-cols-3"}`}>
+        {v.items.map((b, i) => (
+          <div
+            key={i}
+            className="retro-pop flex flex-col items-center justify-center gap-1 rounded-3xl px-1 py-2.5 text-center"
+            style={{ background: `color-mix(in srgb, ${t.text} 12%, transparent)`, animationDelay: `${0.5 + i * 0.18}s` }}
+          >
+            <span className="retro-wiggle inline-block leading-none" style={{ fontSize: big ? 64 : 46, animationDelay: `${(i % 3) * 0.3}s` }}>
+              {b.emoji}
+            </span>
+            <span className="line-clamp-2 text-xs font-bold leading-tight" style={{ color: t.soft }}>
+              {b.title}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (v.kind === "meter") {
+    const crowd = 10;
+    const passed = Math.round(v.value / 10);
+    return (
+      <div aria-hidden className="flex h-full min-h-44 flex-col justify-center gap-5">
+        <div className="flex justify-between">
+          {Array.from({ length: crowd }, (_, k) => (
+            <span
+              key={k}
+              className="retro-pop text-[clamp(22px,7vw,32px)] leading-none"
+              style={
+                k < passed
+                  ? { animation: `retro-pop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) ${0.4 + k * 0.06}s both, retro-dim 0.4s ease-out ${1 + k * 0.16}s both` }
+                  : { animationDelay: `${0.4 + k * 0.06}s` }
+              }
+            >
+              {k < passed ? "🐢" : "🏃"}
+            </span>
+          ))}
+        </div>
+        <div className="relative h-16">
+          <div className="absolute inset-x-0 bottom-2 h-5 rounded-full opacity-25" style={{ background: t.text }} />
+          <div className="retro-fill absolute bottom-2 left-0 h-5 rounded-full" style={{ width: `${v.value}%`, background: t.accent }} />
+          <span className="retro-ride absolute bottom-0 -translate-x-1/2 text-6xl leading-none" style={{ left: `${v.value}%` }}>
+            <span className="retro-bounce inline-block">🏆</span>
+          </span>
+        </div>
+        <p className="retro-pop font-display text-5xl font-extrabold" style={{ color: t.accent, animationDelay: "2.4s" }}>
+          {v.label}
+        </p>
+      </div>
+    );
+  }
+  if (v.kind === "versus") {
+    const card = (c: typeof v.left, delay: number, hi: boolean) => (
+      <div
+        className="retro-pop flex w-[44%] flex-col items-center gap-1 rounded-[28px] px-2 py-5 text-center"
+        style={{ background: hi ? t.accent : `color-mix(in srgb, ${t.text} 14%, transparent)`, color: hi ? t.from : t.text, animationDelay: `${delay}s` }}
+      >
+        <span className="retro-lift inline-block text-[clamp(64px,20vw,92px)] leading-none" style={{ animationDelay: `${delay}s` }}>
+          {c.emoji}
+        </span>
+        <span className="mt-1 font-display text-[clamp(30px,10vw,44px)] font-extrabold leading-none tabular-nums">{c.value}</span>
+        <span className="text-sm font-bold uppercase tracking-wide opacity-80">{c.label}</span>
+      </div>
+    );
+    return (
+      <div aria-hidden className="relative flex h-full min-h-52 items-center justify-between">
+        <Rays color={t.accent} />
+        {card(v.left, 0.5, false)}
+        <span className="retro-pop relative font-display text-4xl font-extrabold" style={{ color: t.accent, animationDelay: "1s" }}>
+          <span className="retro-pulse inline-block">→</span>
+        </span>
+        {card(v.right, 1.3, true)}
+      </div>
+    );
+  }
+  if (v.kind === "quiz")
+    return (
+      <div aria-hidden className="flex h-full flex-col justify-center gap-3">
+        <div className="h-2.5 overflow-hidden rounded-full" style={{ background: `color-mix(in srgb, ${t.text} 18%, transparent)` }}>
+          <div className="retro-timer h-full w-full rounded-full" style={{ background: t.accent }} />
+        </div>
+        {v.options.map((o, k) => {
+          const right = k === v.answer;
+          const row = (mark: string, color?: string) => (
+            <div className="flex items-center justify-between px-5 py-4" style={{ color }}>
+              <span className="font-display text-4xl font-extrabold tabular-nums">{o}</span>
+              <span className="retro-pop inline-block text-4xl leading-none" style={{ animationDelay: "3.5s" }}>
+                {mark}
+              </span>
+            </div>
+          );
+          return (
+            <div key={k} className="retro-slide" style={{ animationDelay: `${0.4 + k * 0.18}s` }}>
+              <div className={`relative overflow-hidden rounded-3xl ${right ? "" : "retro-dim"}`} style={{ background: `color-mix(in srgb, ${t.text} 13%, transparent)` }}>
+                {row(right ? "" : "❌")}
+                {right && <div className="retro-reveal absolute inset-0" style={{ background: t.accent }}>{row("✅", t.from)}</div>}
+              </div>
+            </div>
+          );
+        })}
+        <p className="retro-pop text-center font-display text-2xl font-extrabold" style={{ animationDelay: "3.7s" }}>
+          Próximo story: a resposta! 👉
+        </p>
+      </div>
+    );
   const summary = v.kind === "summary";
   const medals = ["🥇", "🥈", "🥉"];
   return (

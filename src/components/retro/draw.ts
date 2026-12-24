@@ -306,6 +306,101 @@ export async function drawRetroSlide(slide: RetroSlide, year: number): Promise<B
         ctx.fillText(v.labels[i] ?? "", x + bw / 2, base + 50);
         ctx.textAlign = "left";
       });
+    } else if (v.kind === "badges") {
+      const items = v.items.slice(0, 9);
+      const cols = items.length <= 4 ? 2 : 3;
+      const rows = Math.ceil(items.length / cols);
+      const gap = 24;
+      const cw = (max - gap * (cols - 1)) / cols;
+      const ch = Math.min(cw * 0.95, (area - gap * (rows - 1)) / rows);
+      const start = top + (area - (rows * ch + gap * (rows - 1))) / 2;
+      ctx.textAlign = "center";
+      items.forEach((b, i) => {
+        const x = PAD + (i % cols) * (cw + gap);
+        const ry = start + Math.floor(i / cols) * (ch + gap);
+        ctx.globalAlpha = 0.14;
+        ctx.fillStyle = t.text;
+        roundRect(ctx, x, ry, cw, ch, 40);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.font = `${Math.round(ch * 0.48)}px ${body}`;
+        ctx.fillText(b.emoji, x + cw / 2, ry + ch * 0.58);
+        ctx.fillStyle = t.soft;
+        ctx.font = `700 ${Math.round(Math.min(36, ch * 0.13))}px ${body}`;
+        let label = b.title;
+        while (ctx.measureText(label).width > cw - 30 && label.length > 4) label = `${label.slice(0, -2).trimEnd()}…`;
+        ctx.fillText(label, x + cw / 2, ry + ch - 26);
+      });
+      ctx.textAlign = "left";
+    } else if (v.kind === "meter") {
+      const passed = Math.round(v.value / 10);
+      const step = max / 10;
+      ctx.textAlign = "center";
+      ctx.font = `${Math.round(step * 0.8)}px ${body}`;
+      for (let k = 0; k < 10; k++) {
+        ctx.globalAlpha = k < passed ? 0.4 : 1;
+        ctx.fillText(k < passed ? "🐢" : "🏃", PAD + step * (k + 0.5), cy - 90);
+      }
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = t.text;
+      roundRect(ctx, PAD, cy + 30, max, 40, 20);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = t.accent;
+      roundRect(ctx, PAD, cy + 30, (max * v.value) / 100, 40, 20);
+      ctx.fill();
+      ctx.font = `150px ${body}`;
+      ctx.fillText("🏆", PAD + (max * v.value) / 100, cy + 20);
+      ctx.font = `800 120px ${display}`;
+      ctx.fillText(v.label, cx, Math.min(bottom - 20, cy + 230));
+      ctx.textAlign = "left";
+    } else if (v.kind === "versus") {
+      rays(ctx, cx, cy, Math.min(area * 0.75, 520), t.accent);
+      const cw = max * 0.42;
+      const ch = Math.min(area - 20, 560);
+      const ry = cy - ch / 2;
+      ctx.textAlign = "center";
+      [v.left, v.right].forEach((c, k) => {
+        const x = k ? W - PAD - cw : PAD;
+        ctx.fillStyle = k ? t.accent : t.text;
+        ctx.globalAlpha = k ? 1 : 0.15;
+        roundRect(ctx, x, ry, cw, ch, 56);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.font = `${Math.round(ch * 0.34)}px ${body}`;
+        ctx.fillText(c.emoji, x + cw / 2, ry + ch * 0.42);
+        ctx.fillStyle = k ? t.from : t.text;
+        fitFont(ctx, c.value, display, 800, Math.round(ch * 0.2), 50, cw - 50);
+        ctx.fillText(c.value, x + cw / 2, ry + ch * 0.7);
+        ctx.font = `700 40px ${body}`;
+        ctx.fillText(c.label.toUpperCase(), x + cw / 2, ry + ch - 50);
+      });
+      ctx.fillStyle = t.accent;
+      ctx.font = `800 110px ${display}`;
+      ctx.fillText("→", cx, cy + 36);
+      ctx.textAlign = "left";
+    } else if (v.kind === "quiz") {
+      const rowH = Math.min(200, (area - 40) / 3);
+      const start = top + (area - rowH * 3) / 2;
+      v.options.forEach((o, k) => {
+        const right = k === v.answer;
+        const ry = start + k * rowH;
+        ctx.fillStyle = right ? t.accent : t.text;
+        ctx.globalAlpha = right ? 1 : 0.13;
+        roundRect(ctx, PAD, ry, max, rowH - 30, 48);
+        ctx.fill();
+        ctx.globalAlpha = right ? 1 : 0.45;
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = right ? t.from : t.text;
+        ctx.font = `800 90px ${display}`;
+        ctx.fillText(o, PAD + 50, ry + (rowH - 30) / 2 + 6);
+        ctx.font = `80px ${body}`;
+        ctx.textAlign = "right";
+        ctx.fillText(right ? "✅" : "❌", W - PAD - 44, ry + (rowH - 30) / 2);
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.globalAlpha = 1;
+      });
     } else if (v.kind === "list" || v.kind === "summary") {
       const items = v.items.slice(0, 4);
       const medals = ["🥇", "🥈", "🥉"];

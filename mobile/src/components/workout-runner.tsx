@@ -7,7 +7,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, CloudOff, Droplets, History, Minus, Pause, Play, Plus, SkipForward, TrendingUp, Trophy, X } from "lucide-react-native";
+import { Check, CloudOff, Droplets, Flame, Footprints, History, Minus, Pause, Play, Plus, Scale, SkipForward, TrendingUp, Trophy, X } from "lucide-react-native";
 import { equipmentImageSrc, groupLabel } from "@/lib/catalog";
 import { formatKg, formatRest, techniqueInfo } from "@/lib/plans";
 import { suggestProgression } from "@/lib/progression";
@@ -15,6 +15,7 @@ import type { SessionPayload } from "@/lib/outbox";
 import { cardioSetLine, type IntensityUnit } from "@/lib/cardio";
 import { guessBar, warmupSets } from "@/lib/plates";
 import { loadOptions, loadStep, repsOptions } from "@/lib/wheel";
+import { caloriesLabel, estimateCalories, type CalorieEstimate } from "@/lib/calories";
 import { WheelPicker } from "./wheel-picker";
 import { cardioOnlyMinutes, sessionWindow } from "@/lib/session-window";
 import { EFFORT } from "@/lib/effort";
@@ -50,7 +51,18 @@ type WarmupState = { status: "aberto" | "feito" | "pulado"; done: boolean[] };
 type ExerciseState = { rest: number; sets: SetState[]; swap?: { id: string; source: SwapSource; option?: SwapOption }; warmup?: WarmupState };
 type Draft = { v: 1; clientId: string; startedAt: string; exercises: ExerciseState[]; title?: string; href?: string };
 type Timer = { endsAt: number; total: number; exercise: number; alarm?: string | null } | null;
-type Summary = { duration: number; doneSets: number; volume: number; prs: string[]; offline: boolean; sessionId?: string };
+type Summary = {
+  duration: number;
+  doneSets: number;
+  volume: number;
+  prs: string[];
+  offline: boolean;
+  sessionId?: string;
+  /** Calorias estimadas (só para o próprio aluno). */
+  calories?: CalorieEstimate | null;
+  /** Aluno sem peso registrado: no lugar das calorias, o convite para registrar. */
+  needsWeight?: boolean;
+};
 
 const fmtNum = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const parseNum = (s: string) => {
@@ -133,6 +145,7 @@ export function WorkoutRunner({
   selfHref,
   loggedByInstructor = false,
   backdate = null,
+  weightKg,
 }: {
   studentId: string;
   planId: string | null;
@@ -145,6 +158,8 @@ export function WorkoutRunner({
   selfHref: string;
   loggedByInstructor?: boolean;
   backdate?: BackdateInfo | null;
+  /** Último peso do aluno (para estimar as calorias no fim). `null`: sem peso recente; ausente: não se sabe. */
+  weightKg?: number | null;
 }) {
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -346,7 +361,28 @@ export function WorkoutRunner({
         })),
       })),
     };
-    const base = { duration: (Date.parse(win.finished_at) - Date.parse(win.started_at)) / 1000, doneSets: stats.done, volume: stats.volume };
+    const duration = (Date.parse(win.finished_at) - Date.parse(win.started_at)) / 1000;
+    const base = {
+      duration,
+      doneSets: stats.done,
+      volume: stats.volume,
+      // Calorias: só para o próprio aluno (o peso é dele; o Personal pode não ter permissão de ver).
+      calories: loggedByInstructor
+        ? undefined
+        : estimateCalories({
+            weightKg,
+            durationSec: duration,
+            exercises: draft.exercises.map((ex, i) => {
+              const eff = effectiveExercise(exercises[i], ex);
+              return {
+                name: eff.equipment.name,
+                cardio: isCardioEx(eff),
+                sets: ex.sets.map((st) => ({ done: st.done === true, minutes: optNum(st.reps), speedKmh: optNum(st.speed), inclinePct: optNum(st.incline) })),
+              };
+            }),
+          }),
+      needsWeight: !loggedByInstructor && weightKg === null,
+    };
 
     setSaving(true);
     setError(null);
@@ -378,6 +414,9 @@ export function WorkoutRunner({
     replaceTimer(null);
     router.replace(backHref as never);
   }
+
+  // Exercício da vez (primeiro com série por fazer): só nele a roleta abre sozinha.
+  const currentExercise = draft ? draft.exercises.findIndex((e) => e.sets.some((x) => x.done === null)) : -1;
 
   if (summary) return <WorkoutSummary summary={summary} backHref={backHref} canRate={!loggedByInstructor} />;
   if (!draft) return <View className="flex-1 items-center justify-center bg-background"><ActivityIndicator size="large" /></View>;
@@ -434,6 +473,7 @@ export function WorkoutRunner({
               now={now}
               live={!backdate}
               onClock={(si, a) => (a === "start" ? startClock(ei, si) : a === "pause" ? pauseClock(ei, si) : stopClock(ei, si))}
+              current={ei === currentExercise}
               onUseLoad={(load) => updateExercise(ei, { sets: draft.exercises[ei].sets.map((s) => (s.done === null ? { ...s, load: fmtNum(load) } : s)) })}
             />
           ))}
@@ -568,6 +608,7 @@ function ExerciseCard({
   now,
   live,
   onClock,
+  current,
 }: {
   index: number;
   exercise: RunnerExercise;
@@ -585,6 +626,8 @@ function ExerciseCard({
   now: number;
   live: boolean;
   onClock: (si: number, action: "start" | "pause" | "stop") => void;
+  /** Exercício da vez: só nele a roleta abre sozinha. */
+  current?: boolean;
 }) {
   const t = useTheme();
   const src = equipmentImageSrc(exercise.equipment);
@@ -597,7 +640,7 @@ function ExerciseCard({
   // Roleta aberta: segue a próxima série a fazer; a pessoa pode abrir outra ou fechar.
   const [wheelPick, setWheelPick] = useState<number | null | undefined>(undefined);
   const nextPending = state.sets.findIndex((s) => s.done === null);
-  const wheelAt = wheelPick === undefined ? (nextPending >= 0 ? nextPending : null) : wheelPick;
+  const wheelAt = wheelPick === undefined ? (current && nextPending >= 0 ? nextPending : null) : wheelPick;
   const step = loadStep(exercise.equipment.name);
 
   return (
@@ -785,21 +828,17 @@ function SetWheels({ set, prev, step, target, onChange }: { set: SetState; prev:
   const reps = set.reps.trim() === "" ? null : Number.parseInt(set.reps, 10);
   return (
     <View className="mt-1 rounded-2xl border border-border bg-background p-2">
-      <View className="flex-row">
-        <Text className="flex-1 text-center text-[11px] font-semibold uppercase text-muted">Kg (± {String(step).replace(".", ",")})</Text>
-        <Text className="flex-1 text-center text-[11px] font-semibold uppercase text-muted">Reps</Text>
-      </View>
       <View className="flex-row gap-2">
         <View className="flex-1">
-          <WheelPicker label="Carga em kg" options={loadOptions(load, step)} value={load} onChange={(v) => onChange({ load: fmtNum(v) })} />
+          <WheelPicker label="Carga em kg" unit="kg" options={loadOptions(load, step)} value={load} onChange={(v) => onChange({ load: fmtNum(v) })} />
         </View>
         <View className="flex-1">
-          <WheelPicker label="Repetições" options={repsOptions(reps)} value={reps} onChange={(v) => onChange({ reps: String(v) })} />
+          <WheelPicker label="Repetições" unit="reps" options={repsOptions(reps)} value={reps} onChange={(v) => onChange({ reps: String(v) })} />
         </View>
       </View>
       <Text className="mt-1 text-center text-xs text-muted">
-        {prev ? `Última vez: ${fmtNum(prev.load)} kg × ${prev.reps ?? "—"}` : "Primeira vez neste exercício"}
-        {target ? ` · meta ${target}` : ""}
+        {prev ? `Última: ${fmtNum(prev.load)} kg × ${prev.reps ?? "—"}` : "Primeira vez"}
+        {target ? ` · meta ${target}` : ""} · ± {String(step).replace(".", ",")} kg
       </Text>
     </View>
   );
@@ -844,6 +883,62 @@ function RestTimer({ remaining, total, label, bottom, onAdjust, onSkip }: { rema
   );
 }
 
+/** Calorias estimadas no fim do treino (cartão em destaque). `soft`: no dia de recorde, fundo claro para não ficar dois blocos amarelos seguidos. */
+function CaloriesCard({ calories, soft }: { calories: CalorieEstimate; soft: boolean }) {
+  const t = useTheme();
+  const ink = soft ? t.foreground : t.anil900;
+  return (
+    <View className={cn("rounded-3xl p-4", soft ? "border border-border bg-surface" : "bg-ipe-500")}>
+      <View className="flex-row items-center gap-3">
+        <View className={cn("size-12 items-center justify-center rounded-2xl", soft ? "bg-ipe-500" : "bg-anil-900/10")}>
+          <Flame color={t.anil900} size={28} />
+        </View>
+        <Text className="flex-1 font-display" style={{ color: ink }}>
+          <Text className="font-display text-4xl font-extrabold" style={{ color: ink }}>
+            {caloriesLabel(calories.kcal)}
+          </Text>
+          <Text className="font-display text-lg font-bold" style={{ color: ink }}>
+            {" kcal ativas"}
+          </Text>
+        </Text>
+      </View>
+      <Text className={cn("mt-2 text-xs", soft ? "text-muted" : "text-anil-900/80")}>Estimativa pelo seu peso e pelo tempo de treino</Text>
+      {calories.walkMin > 0 ? (
+        <View className={cn("mt-3 flex-row items-center gap-1.5 self-start rounded-full px-3 py-1", soft ? "bg-ipe-100" : "bg-anil-900/10")}>
+          <Footprints color={t.anil900} size={16} />
+          <Text className="text-sm font-semibold text-anil-900">Esforço de ≈ {calories.walkMin} min de caminhada</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Sem peso registrado: no lugar das calorias, o convite para registrar. */
+function NeedsWeightCard() {
+  const t = useTheme();
+  return (
+    <View className="rounded-3xl border-2 border-dashed border-ipe-500 bg-surface p-4">
+      <View className="flex-row items-start gap-3">
+        <View className="size-12 items-center justify-center rounded-2xl bg-ipe-500">
+          <Flame color={t.anil900} size={28} />
+        </View>
+        <View className="flex-1">
+          <Text className="font-display text-lg font-bold">Registre seu peso para ver as calorias</Text>
+          <Text className="mt-1 text-xs text-muted">A gente usa só para estimar o gasto do treino.</Text>
+        </View>
+      </View>
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => router.push("/aluno/peso" as never)}
+        className="mt-3 min-h-12 flex-row items-center justify-center gap-2 rounded-2xl bg-anil-700 px-4 active:bg-anil-900 dark:bg-ipe-500 dark:active:bg-ipe-400"
+      >
+        <Scale color={t.dark ? t.anil900 : "#fff"} size={18} />
+        <Text className="font-semibold text-white dark:text-anil-900">Registrar peso</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function WorkoutSummary({ summary, backHref, canRate }: { summary: Summary; backHref: string; canRate: boolean }) {
   const insets = useSafeAreaInsets();
   const t = useTheme();
@@ -874,6 +969,11 @@ function WorkoutSummary({ summary, backHref, canRate }: { summary: Summary; back
           </View>
         ))}
       </View>
+      {summary.calories ? (
+        <CaloriesCard calories={summary.calories} soft={summary.prs.length > 0} />
+      ) : summary.needsWeight ? (
+        <NeedsWeightCard />
+      ) : null}
       {summary.prs.length ? (
         <View className="rounded-3xl bg-ipe-500 p-4">
           <View className="flex-row items-center gap-2">

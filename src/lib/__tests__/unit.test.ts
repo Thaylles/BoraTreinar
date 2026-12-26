@@ -818,3 +818,42 @@ test("retrospectiva: datas, sequências, comparações e stories", async () => {
   const vazio = buildRetro({ year: 2026, name: "Zé", role: "aluno", student: null, personal: null });
   assert.deepEqual(vazio.slides.map((s) => s.id), ["abertura", "aquecimento", "fim"]);
 });
+
+test("calorias do treino: estimativa por MET, peso e tempo (gasto ativo)", async () => {
+  const { estimateCalories, caloriesLabel } = await import("../calories.ts");
+  const forca = (n: number, done = true) => ({ name: "Supino reto com barra", cardio: false, sets: Array.from({ length: n }, () => ({ done })) });
+
+  // Sem peso (ou peso absurdo): não estima, a tela pede o peso.
+  assert.equal(estimateCalories({ weightKg: null, durationSec: 3600, exercises: [forca(10)] }), null);
+  assert.equal(estimateCalories({ weightKg: 12, durationSec: 3600, exercises: [forca(10)] }), null);
+
+  // 60 min de musculação, 72,5 kg: (3,5 − 1) × 72,5 × 1 h ≈ 181 → 180 kcal; ≈ 55 min de caminhada.
+  assert.deepEqual(estimateCalories({ weightKg: 72.5, durationSec: 3600, exercises: [forca(10)] }), { kcal: 180, walkMin: 55 });
+
+  // App esquecido aberto: no máximo 8 min por série feita (3 séries em 2 h → conta 24 min).
+  assert.equal(estimateCalories({ weightKg: 72.5, durationSec: 7200, exercises: [forca(3)] })!.kcal, 70);
+
+  // Série não feita não conta.
+  assert.equal(estimateCalories({ weightKg: 72.5, durationSec: 3600, exercises: [forca(4, false)] }), null);
+
+  // Esteira 30 min a 9 km/h e 1% (equação de corrida do ACSM): ≈ 325 → 320 kcal.
+  const esteira = { name: "Esteira", cardio: true, sets: [{ done: true, minutes: 30, speedKmh: 9, inclinePct: 1 }] };
+  assert.equal(estimateCalories({ weightKg: 72.5, durationSec: 1800, exercises: [esteira] })!.kcal, 320);
+
+  // Caminhada na esteira gasta menos que a corrida, no mesmo tempo.
+  const andando = { name: "Esteira", cardio: true, sets: [{ done: true, minutes: 30, speedKmh: 5, inclinePct: 0 }] };
+  assert.ok(estimateCalories({ weightKg: 72.5, durationSec: 1800, exercises: [andando] })!.kcal < 150);
+
+  // Bicicleta 20 min: (6,8 − 1) × 72,5 × 1/3 ≈ 140 kcal. Musculação + cardio somam sem contar o cardio duas vezes.
+  const bike = { name: "Bicicleta ergométrica", cardio: true, sets: [{ done: true, minutes: 20 }] };
+  assert.equal(estimateCalories({ weightKg: 72.5, durationSec: 1200, exercises: [bike] })!.kcal, 140);
+  assert.equal(estimateCalories({ weightKg: 72.5, durationSec: 4800, exercises: [forca(10), bike] })!.kcal, 320);
+
+  // Treino curtinho: menos de 10 kcal aparece como "< 10".
+  const curto = estimateCalories({ weightKg: 72.5, durationSec: 60, exercises: [forca(1)] })!;
+  assert.ok(curto.kcal < 10);
+  assert.equal(caloriesLabel(curto.kcal), "< 10");
+  assert.equal(caloriesLabel(180), "≈ 180");
+  assert.equal(caloriesLabel(1250), "≈ 1.250");
+  assert.equal(curto.walkMin, 0); // sem comparação para treino muito curto
+});

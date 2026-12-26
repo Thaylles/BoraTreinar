@@ -4,8 +4,9 @@ import { useEffect, useRef } from "react";
 import { nearestIndex } from "@/lib/wheel";
 import { cn } from "@/lib/cn";
 
-const ROW = 40;
-const VISIBLE = 5;
+const ROW = 44; // alvo de toque mínimo (MASTER)
+const VISIBLE = 3;
+const PAD = (VISIBLE - 1) / 2;
 
 /**
  * Roleta vertical (estilo seletor do celular): arraste ou toque num valor.
@@ -16,12 +17,15 @@ export function WheelPicker({
   value,
   onChange,
   label,
+  unit,
   format = (n) => String(n).replace(".", ","),
 }: {
   options: number[];
   value: number | null;
   onChange: (v: number) => void;
   label: string;
+  /** Unidade mostrada na faixa do valor escolhido (ex.: "kg"). */
+  unit?: string;
   format?: (n: number) => string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -51,7 +55,8 @@ export function WheelPicker({
 
   return (
     <div className="relative" style={{ height: ROW * VISIBLE }}>
-      <div aria-hidden className="pointer-events-none absolute inset-x-1 rounded-xl border border-bandeira-500/50 bg-bandeira-500/10" style={{ top: ROW * 2, height: ROW }} />
+      <div aria-hidden className="pointer-events-none absolute inset-x-1 rounded-xl border border-bandeira-500/50 bg-bandeira-500/10" style={{ top: ROW * PAD, height: ROW }} />
+      {unit && <span aria-hidden className="pointer-events-none absolute right-3 text-xs font-semibold uppercase tracking-wider text-muted" style={{ top: ROW * PAD, lineHeight: `${ROW}px` }}>{unit}</span>}
       <div
         ref={ref}
         role="listbox"
@@ -65,7 +70,7 @@ export function WheelPicker({
           onChange(options[i]);
         }}
         className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ paddingBlock: ROW * 2, maskImage: "linear-gradient(transparent, #000 30%, #000 70%, transparent)" }}
+        style={{ paddingBlock: ROW * PAD, maskImage: "linear-gradient(transparent, #000 15%, #000 85%, transparent)" }}
       >
         {options.map((o, i) => (
           <button
@@ -80,7 +85,7 @@ export function WheelPicker({
             }}
             className={cn(
               "block w-full snap-center text-center font-display tabular-nums transition",
-              i === selected ? "text-2xl font-extrabold text-foreground" : Math.abs(i - selected) === 1 ? "text-lg font-semibold text-muted" : "text-base text-muted/60",
+              i === selected ? "text-lg font-extrabold text-foreground" : Math.abs(i - selected) === 1 ? "text-sm font-semibold text-muted" : "text-sm text-muted/60",
             )}
             style={{ height: ROW, lineHeight: `${ROW}px` }}
           >

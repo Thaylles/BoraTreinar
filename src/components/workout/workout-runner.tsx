@@ -5,6 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   CloudOff,
+  Flame,
+  Footprints,
+  Scale,
   History,
   Loader2,
   Minus,
@@ -28,6 +31,7 @@ import { SessionRating } from "@/components/workout/session-rating";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/cn";
+import { caloriesLabel, estimateCalories, type CalorieEstimate } from "@/lib/calories";
 import { cardioSetLine, type IntensityUnit } from "@/lib/cardio";
 import { guessBar, warmupSets } from "@/lib/plates";
 import { loadOptions, loadStep, repsOptions } from "@/lib/wheel";
@@ -92,7 +96,18 @@ type ExerciseState = { rest: number; sets: SetState[]; swap?: { id: string; sour
 /** title/href: para o aviso "treino em aberto" na tela inicial poder retomar. */
 type Draft = { v: 1; clientId: string; startedAt: string; exercises: ExerciseState[]; title?: string; href?: string };
 type Timer = { endsAt: number; total: number; exercise: number } | null;
-type Summary = { duration: number; doneSets: number; volume: number; prs: string[]; offline: boolean; sessionId?: string };
+type Summary = {
+  duration: number;
+  doneSets: number;
+  volume: number;
+  prs: string[];
+  offline: boolean;
+  sessionId?: string;
+  /** Calorias estimadas (só para o próprio aluno). */
+  calories?: CalorieEstimate | null;
+  /** Aluno sem peso registrado: no lugar das calorias, o convite para registrar. */
+  needsWeight?: boolean;
+};
 
 const fmtNum = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const parseNum = (s: string) => {
@@ -229,6 +244,7 @@ export function WorkoutRunner({
   backHref,
   loggedByInstructor = false,
   backdate = null,
+  weightKg,
 }: {
   studentId: string;
   planId: string | null;
@@ -240,6 +256,8 @@ export function WorkoutRunner({
   loggedByInstructor?: boolean;
   /** Registro de um treino que já aconteceu (sem cronômetros). */
   backdate?: BackdateInfo | null;
+  /** Último peso do aluno (para estimar as calorias no fim). `null`: sem peso recente; ausente: não se sabe. */
+  weightKg?: number | null;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [resumed, setResumed] = useState(false);
@@ -423,10 +441,27 @@ export function WorkoutRunner({
         })),
       })),
     };
+    const duration = (Date.parse(win.finished_at) - Date.parse(win.started_at)) / 1000;
     const base = {
-      duration: (Date.parse(win.finished_at) - Date.parse(win.started_at)) / 1000,
+      duration,
       doneSets: stats.done,
       volume: stats.volume,
+      // Calorias: só para o próprio aluno (o peso é dele; o Personal pode não ter permissão de ver).
+      calories: loggedByInstructor
+        ? undefined
+        : estimateCalories({
+            weightKg,
+            durationSec: duration,
+            exercises: draft.exercises.map((ex, i) => {
+              const eff = effectiveExercise(exercises[i], ex);
+              return {
+                name: eff.equipment.name,
+                cardio: isCardioEx(eff),
+                sets: ex.sets.map((st) => ({ done: st.done === true, minutes: optNum(st.reps), speedKmh: optNum(st.speed), inclinePct: optNum(st.incline) })),
+              };
+            }),
+          }),
+      needsWeight: !loggedByInstructor && weightKg === null,
     };
 
     setSaving(true);
@@ -461,6 +496,9 @@ export function WorkoutRunner({
     draftStore.remove(storageKey);
     window.location.href = backHref;
   }
+
+  // Exercício da vez (primeiro com série por fazer): só nele a roleta abre sozinha.
+  const currentExercise = draft ? draft.exercises.findIndex((e) => e.sets.some((x) => x.done === null)) : -1;
 
   if (summary) return <WorkoutSummary summary={summary} backHref={backHref} canRate={!loggedByInstructor} />;
   if (!draft) {
@@ -523,6 +561,7 @@ export function WorkoutRunner({
             now={now}
             live={!backdate}
             onClock={(si, action) => (action === "start" ? startClock(ei, si) : action === "pause" ? pauseClock(ei, si) : stopClock(ei, si))}
+            current={ei === currentExercise}
             onUseLoad={(load) =>
               updateExercise(ei, {
                 sets: draft.exercises[ei].sets.map((s) => (s.done === null ? { ...s, load: fmtNum(load) } : s)),
@@ -573,6 +612,7 @@ function ExerciseCard({
   now,
   live,
   onClock,
+  current,
 }: {
   index: number;
   exercise: RunnerExercise;
@@ -592,6 +632,8 @@ function ExerciseCard({
   /** Treino acontecendo agora (no treino esquecido não há cronômetro). */
   live: boolean;
   onClock: (si: number, action: "start" | "pause" | "stop") => void;
+  /** Exercício da vez: só nele a roleta abre sozinha. */
+  current?: boolean;
 }) {
   const src = equipmentImageSrc(exercise.equipment);
   const { last, best } = exercise.history;
@@ -609,7 +651,7 @@ function ExerciseCard({
   // Roleta aberta: segue a próxima série a fazer; a pessoa pode abrir outra ou fechar.
   const [wheelPick, setWheelPick] = useState<number | null | undefined>(undefined);
   const nextPending = state.sets.findIndex((s) => s.done === null);
-  const wheelAt = wheelPick === undefined ? (nextPending >= 0 ? nextPending : null) : wheelPick;
+  const wheelAt = wheelPick === undefined ? (current && nextPending >= 0 ? nextPending : null) : wheelPick;
   const step = loadStep(exercise.equipment.name);
 
   return (
@@ -883,6 +925,52 @@ function RestTimer({
   );
 }
 
+/** Calorias estimadas no fim do treino (cartão em destaque). `soft`: no dia de recorde, fundo claro para não ficar dois blocos amarelos seguidos. */
+function CaloriesCard({ calories, soft }: { calories: CalorieEstimate; soft: boolean }) {
+  return (
+    <div className={cn("rounded-3xl p-4 text-left", soft ? "border border-border bg-surface" : "bg-ipe-500 text-anil-900")}>
+      <div className="flex items-center gap-3">
+        <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-2xl", soft ? "bg-ipe-500 text-anil-900" : "bg-anil-900/10")}>
+          <Flame className="size-7" aria-hidden />
+        </span>
+        <p className="min-w-0 font-display leading-none">
+          <span className="text-4xl font-extrabold tabular-nums">{caloriesLabel(calories.kcal)}</span>{" "}
+          <span className="text-lg font-bold">kcal ativas</span>
+        </p>
+      </div>
+      <p className={cn("mt-2 text-xs", soft ? "text-muted" : "text-anil-900/80")}>Estimativa pelo seu peso e pelo tempo de treino</p>
+      {calories.walkMin > 0 && (
+        <p className={cn("mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold", soft ? "bg-ipe-100 text-anil-900" : "bg-anil-900/10")}>
+          <Footprints className="size-4" aria-hidden /> Esforço de ≈ {calories.walkMin} min de caminhada
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Sem peso registrado: no lugar das calorias, o convite para registrar. */
+function NeedsWeightCard() {
+  return (
+    <div className="rounded-3xl border-2 border-dashed border-ipe-500 bg-surface p-4 text-left">
+      <div className="flex items-start gap-3">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-ipe-500 text-anil-900">
+          <Flame className="size-7" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="font-display text-lg font-bold leading-tight">Registre seu peso para ver as calorias</p>
+          <p className="mt-1 text-xs text-muted">A gente usa só para estimar o gasto do treino.</p>
+        </div>
+      </div>
+      <Link
+        href="/aluno/peso"
+        className="mt-3 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-anil-700 px-4 font-semibold text-white transition-colors duration-200 hover:bg-anil-900 dark:bg-ipe-500 dark:text-anil-900 dark:hover:bg-ipe-400"
+      >
+        <Scale className="size-4" aria-hidden /> Registrar peso
+      </Link>
+    </div>
+  );
+}
+
 function WorkoutSummary({ summary, backHref, canRate }: { summary: Summary; backHref: string; canRate: boolean }) {
   return (
     <div className="space-y-5 py-6 text-center">
@@ -912,6 +1000,11 @@ function WorkoutSummary({ summary, backHref, canRate }: { summary: Summary; back
           </div>
         ))}
       </div>
+      {summary.calories ? (
+        <CaloriesCard calories={summary.calories} soft={summary.prs.length > 0} />
+      ) : summary.needsWeight ? (
+        <NeedsWeightCard />
+      ) : null}
       {summary.prs.length > 0 && (
         <div className="rounded-3xl bg-ipe-500 p-4 text-left text-anil-900">
           <p className="flex items-center gap-2 font-display text-lg font-bold">
@@ -1325,17 +1418,13 @@ function SetWheels({
   const reps = set.reps.trim() === "" ? null : Number.parseInt(set.reps, 10);
   return (
     <div className="mt-1 rounded-2xl border border-border bg-background/60 p-2">
-      <div className="grid grid-cols-2 gap-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted">
-        <span>Kg <span className="normal-case tracking-normal">(± {String(step).replace(".", ",")})</span></span>
-        <span>Reps</span>
-      </div>
       <div className="grid grid-cols-2 gap-2">
-        <WheelPicker label="Carga em kg" options={loadOptions(load, step)} value={load} onChange={(v) => onChange({ load: fmtNum(v) })} />
-        <WheelPicker label="Repetições" options={repsOptions(reps)} value={reps} onChange={(v) => onChange({ reps: String(v) })} />
+        <WheelPicker label="Carga em kg" unit="kg" options={loadOptions(load, step)} value={load} onChange={(v) => onChange({ load: fmtNum(v) })} />
+        <WheelPicker label="Repetições" unit="reps" options={repsOptions(reps)} value={reps} onChange={(v) => onChange({ reps: String(v) })} />
       </div>
       <p className="mt-1 text-center text-xs text-muted">
-        {prev ? `Última vez: ${fmtNum(prev.load)} kg × ${prev.reps ?? "—"}` : "Primeira vez neste exercício"}
-        {target ? ` · meta ${target}` : ""}
+        {prev ? `Última: ${fmtNum(prev.load)} kg × ${prev.reps ?? "—"}` : "Primeira vez"}
+        {target ? ` · meta ${target}` : ""} · ± {String(step).replace(".", ",")} kg
       </p>
     </div>
   );

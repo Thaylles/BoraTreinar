@@ -1,0 +1,38 @@
+# Conferência rápida de todo PR: testes de unidade, tipos e lint do site.
+# (O app é conferido no fluxo "App Android (APK)" e o navegador no "Testes de ponta a ponta".)
+name: Conferência do código
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instala as dependências
+        run: npm ci
+
+      - name: Testes de unidade
+        run: npm run -s test:unit
+
+      - name: Tipos do site
+        run: npx tsc --noEmit -p .
+
+      - name: Lint
+        run: npx eslint .

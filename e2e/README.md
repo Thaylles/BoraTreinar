@@ -6,6 +6,7 @@ Simulam uma pessoa usando o site, no navegador:
 |---|---|
 | `inicio.spec.ts` | Página inicial (os dois caminhos levam ao cadastro certo), área protegida manda para "Entrar", senha errada mostra aviso |
 | `jornada.spec.ts` | Personal cria a conta → gera convite → aluno entra pelo link → Personal monta a ficha → aluno registra o peso, treina e finaliza → o treino aparece no histórico do aluno e para o Personal |
+| `agenda.spec.ts` | Personal marca uma aula → aluno vê e pede troca de horário → Personal aceita → aluno vê o novo horário |
 
 **Sempre contra um banco local e descartável.** O `playwright.config.ts` se recusa a rodar se o site não apontar para `http://127.0.0.1:54321`. Nunca rode contra o Supabase de produção.
 

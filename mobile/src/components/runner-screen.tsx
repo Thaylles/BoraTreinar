@@ -2,7 +2,7 @@ import { View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Dumbbell } from "lucide-react-native";
-import { getWeighInStatus } from "@/lib/weight-server";
+import { getWeighInStatus, latestWeightKg } from "@/lib/weight-server";
 import { useData } from "~/lib/data";
 import { Button, EmptyState, Loading, Screen } from "~/ui";
 import { WeighInGate } from "./weight";
@@ -40,6 +40,8 @@ export function RunnerScreen({
   const insets = useSafeAreaInsets();
   const q = useData(queryKey, load, { staleTime: 1000 * 60 * 5 });
   const weigh = useData(["weigh-in", studentId], () => getWeighInStatus(studentId), { enabled: checkWeighIn && !backdate });
+  // Último peso, para estimar as calorias no fim do treino (só do próprio aluno; sem internet fica sem o cartão).
+  const weight = useData(["peso-atual", studentId], () => latestWeightKg(studentId), { enabled: !loggedByInstructor });
   if (q.isLoading || (checkWeighIn && !backdate && weigh.isLoading)) return <Loading label="Carregando treino…" />;
   const data = q.data;
   if (!data || !data.exercises.length)
@@ -58,7 +60,13 @@ export function RunnerScreen({
   if (checkWeighIn && !backdate && weigh.data?.overdue)
     return (
       <Screen>
-        <WeighInGate status={weigh.data} onDone={() => void weigh.refetch()} />
+        <WeighInGate
+          status={weigh.data}
+          onDone={() => {
+            void weigh.refetch();
+            void weight.refetch();
+          }}
+        />
       </Screen>
     );
   return (
@@ -73,6 +81,7 @@ export function RunnerScreen({
       selfHref={selfHref}
       backdate={backdate}
       loggedByInstructor={loggedByInstructor}
+      weightKg={weight.isSuccess ? weight.data : undefined}
     />
   );
 }

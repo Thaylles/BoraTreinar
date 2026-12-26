@@ -5,8 +5,9 @@ import { nearestIndex } from "@/lib/wheel";
 import { Text } from "~/ui";
 import { cx as cn } from "~/ui/cn";
 
-const ROW = 40;
-const VISIBLE = 5;
+const ROW = 48; // alvo de toque mínimo no Android (MASTER)
+const VISIBLE = 3;
+const PAD = (VISIBLE - 1) / 2;
 
 /**
  * Roleta vertical (estilo seletor do celular): arraste ou toque num valor.
@@ -17,12 +18,15 @@ export function WheelPicker({
   value,
   onChange,
   label,
+  unit,
   format = (n) => String(n).replace(".", ","),
 }: {
   options: number[];
   value: number | null;
   onChange: (v: number) => void;
   label: string;
+  /** Unidade mostrada na faixa do valor escolhido (ex.: "kg"). */
+  unit?: string;
   format?: (n: number) => string;
 }) {
   const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -49,7 +53,12 @@ export function WheelPicker({
 
   return (
     <View style={{ height: ROW * VISIBLE }} accessibilityLabel={label}>
-      <View pointerEvents="none" className="absolute inset-x-1 rounded-xl border border-bandeira-500/50 bg-bandeira-500/10" style={{ top: ROW * 2, height: ROW }} />
+      <View pointerEvents="none" className="absolute inset-x-1 rounded-xl border border-bandeira-500/50 bg-bandeira-500/10" style={{ top: ROW * PAD, height: ROW }} />
+      {unit ? (
+        <View pointerEvents="none" className="absolute right-3 justify-center" style={{ top: ROW * PAD, height: ROW, zIndex: 1 }}>
+          <Text className="text-xs font-semibold uppercase text-muted">{unit}</Text>
+        </View>
+      ) : null}
       <ScrollView
         ref={ref}
         nestedScrollEnabled
@@ -57,7 +66,7 @@ export function WheelPicker({
         snapToInterval={ROW}
         decelerationRate="fast"
         contentOffset={{ x: 0, y: selected * ROW }}
-        contentContainerStyle={{ paddingVertical: ROW * 2 }}
+        contentContainerStyle={{ paddingVertical: ROW * PAD }}
         onMomentumScrollEnd={settle}
         onScrollEndDrag={(e) => {
           // Sem impulso (soltou parado): não haverá onMomentumScrollEnd.
@@ -77,7 +86,7 @@ export function WheelPicker({
             style={{ height: ROW }}
             className="items-center justify-center"
           >
-            <Text className={cn("font-display", i === selected ? "text-2xl font-extrabold" : Math.abs(i - selected) === 1 ? "text-lg font-semibold text-muted" : "text-base text-muted opacity-60")}>
+            <Text className={cn("font-display", i === selected ? "text-lg font-extrabold" : Math.abs(i - selected) === 1 ? "text-sm font-semibold text-muted" : "text-sm text-muted opacity-60")}>
               {format(o)}
             </Text>
           </Pressable>

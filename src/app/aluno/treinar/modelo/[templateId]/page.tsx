@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { WorkoutRunner } from "@/components/workout/workout-runner";
 import { requireRole } from "@/lib/auth";
 import { loadRunnerForTemplate } from "@/lib/runner-server";
-import { getWeighInStatus } from "@/lib/weight-server";
+import { getWeighInStatus, latestWeightKg } from "@/lib/weight-server";
 import { WeighInGate } from "@/components/weight/weigh-in-gate";
 
 export const metadata: Metadata = { title: "Treinando" };
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Treinando" };
 export default async function TreinarModeloPage({ params }: { params: Promise<{ templateId: string }> }) {
   const { templateId } = await params;
   const { profile } = await requireRole("aluno");
-  const [data, weighIn] = await Promise.all([loadRunnerForTemplate(templateId, profile.id), getWeighInStatus(profile.id)]);
+  const [data, weighIn, weightKg] = await Promise.all([loadRunnerForTemplate(templateId, profile.id), getWeighInStatus(profile.id), latestWeightKg(profile.id)]);
   if (!data || !data.exercises.length) notFound();
   if (weighIn.overdue) return <WeighInGate status={weighIn} next={`/aluno/treinar/modelo/${templateId}`} />;
 
@@ -25,6 +25,7 @@ export default async function TreinarModeloPage({ params }: { params: Promise<{ 
       exercises={data.exercises}
       storageKey={`bt:treino:${profile.id}:modelo:${templateId}`}
       backHref="/aluno"
+      weightKg={weightKg}
     />
   );
 }

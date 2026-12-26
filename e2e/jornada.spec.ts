@@ -95,6 +95,9 @@ test("aluno registra o peso, treina, marca as séries e finaliza", async ({ page
   await page.getByRole("button", { name: "Finalizar treino" }).click();
   await expect(page.getByText("Treino salvo. Mandou bem!")).toBeVisible();
   await expect(page.getByText("Séries feitas")).toBeVisible();
+  // Peso registrado no começo: o fim do treino mostra as calorias estimadas.
+  await expect(page.getByText("kcal ativas")).toBeVisible();
+  await expect(page.getByText("Estimativa pelo seu peso e pelo tempo de treino")).toBeVisible();
 });
 
 test("o treino aparece no histórico do aluno e para o Personal", async ({ page, browser }) => {

@@ -1,5 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { addDays } from "@/lib/schedule";
+import { spDateKey } from "@/lib/week";
 
 export type WeighInStatus = {
   frequency: "semanal" | "quinzenal";
@@ -31,6 +33,13 @@ export async function listWeights(studentId: string, limit = 60) {
     .order("measured_on", { ascending: false })
     .limit(limit);
   return (data ?? []).map((w) => ({ ...w, weight_kg: Number(w.weight_kg) }));
+}
+
+/** Último peso do próprio aluno, se for recente (até `maxAgeDays`): base da estimativa de calorias. */
+export async function latestWeightKg(studentId: string, maxAgeDays = 90): Promise<number | null> {
+  const [last] = await listWeights(studentId, 1);
+  if (!last || last.measured_on < addDays(spDateKey(), -maxAgeDays)) return null;
+  return last.weight_kg;
 }
 
 export async function getStudentSettings(studentId: string) {

@@ -4,7 +4,7 @@ import { WorkoutRunner } from "@/components/workout/workout-runner";
 import { WeighInGate } from "@/components/weight/weigh-in-gate";
 import { requireRole } from "@/lib/auth";
 import { FREE_MAX_EXERCISES, loadRunnerForFree } from "@/lib/runner-server";
-import { getWeighInStatus } from "@/lib/weight-server";
+import { getWeighInStatus, latestWeightKg } from "@/lib/weight-server";
 import { resolveBackdate } from "@/lib/backdate-server";
 
 export const metadata: Metadata = { title: "Treino livre" };
@@ -24,7 +24,7 @@ export default async function TreinoLivreExecPage({
     .slice(0, FREE_MAX_EXERCISES);
   if (!ids.length) redirect("/aluno/livre");
 
-  const [data, weighIn] = await Promise.all([loadRunnerForFree(profile.id, ids), getWeighInStatus(profile.id)]);
+  const [data, weighIn, weightKg] = await Promise.all([loadRunnerForFree(profile.id, ids), getWeighInStatus(profile.id), latestWeightKg(profile.id)]);
   if (!data.exercises.length) redirect("/aluno/livre");
   if (weighIn.overdue && !backdate) return <WeighInGate status={weighIn} next={`/aluno/livre/treinar?e=${ids.join(",")}`} />;
 
@@ -37,6 +37,7 @@ export default async function TreinoLivreExecPage({
       exercises={data.exercises}
       storageKey={`bt:livre:${profile.id}:${data.exercises.map((e) => e.equipment.id).join(",")}${backdate ? `:passado:${sp.passado}` : ""}`}
       backHref="/aluno"
+      weightKg={weightKg}
       backdate={backdate}
     />
   );

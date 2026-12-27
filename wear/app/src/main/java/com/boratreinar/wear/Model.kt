@@ -3,6 +3,7 @@ package com.boratreinar.wear
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
+import java.util.Locale
 import java.util.UUID
 
 /** Uma série: `done` = null (a fazer), true (feita) ou false (pulada). No cardio, `reps` são minutos. */
@@ -151,3 +152,13 @@ fun fmtLoad(v: Double): String {
     val r = Math.round(v * 100) / 100.0
     return (if (r == Math.floor(r)) r.toLong().toString() else r.toString()).replace('.', ',')
 }
+
+/** Texto do "Treino salvo!". `kcal` vem do servidor; null (sem pesagem recente ou servidor antigo) não aparece. */
+fun savedText(doneSets: Int, kcal: Int?): String {
+    val sets = "$doneSets ${if (doneSets == 1) "série registrada" else "séries registradas"} no BoraTreinar."
+    return if (kcal == null) sets else "$sets\n${fmtKcal(kcal)} kcal (estimativa)"
+}
+
+/** Igual a roundKcal + caloriesLabel do site: a partir de 10, arredonda para a dezena (186 → "≈ 190"). */
+fun fmtKcal(kcal: Int): String =
+    if (kcal < 10) "< 10" else "≈ " + String.format(Locale("pt", "BR"), "%,d", Math.round(kcal / 10.0) * 10)

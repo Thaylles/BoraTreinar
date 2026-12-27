@@ -19,3 +19,4 @@ Uma linha por decisão: data, o que foi decidido e por quê. Mantido pelo `time-
 - 2026-12-27 · Calorias também no histórico, no detalhe do treino, no resumo do mês e na Evolução (site e app), sempre com "≈" e "estimativa". O Personal só vê se o aluno liberou o peso. Imagem e texto de compartilhar o mês ficam sem calorias. Só compara períodos em que todos os treinos têm estimativa.
 - 2026-12-27 · Página inicial: "O BoraTreinar é de graça para o aluno e para o Personal" no lugar de "Quem assina é o Personal".
 - 2026-12-27 · Fontes do site guardadas no projeto (`src/fonts/`, os mesmos arquivos do Google Fonts): uma resposta estranha do Google derrubou um build. O visual não muda.
+- 2026-12-27 · Relógio: "Treino salvo!" mostra "≈ 240 kcal (estimativa)" quando há pesagem recente; sem ela, fica só o número de séries.

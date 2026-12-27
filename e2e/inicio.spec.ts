@@ -28,4 +28,19 @@ test.describe("Página inicial e acesso", () => {
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(page).toHaveURL(/\/entrar/);
   });
+
+  test("o link do site tem imagem de prévia e só as páginas públicas vão para os buscadores", async ({ page, request }) => {
+    await open(page, "/");
+    const image = await page.locator('meta[property="og:image"]').getAttribute("content");
+    expect(image).toMatch(/^https?:\/\/.+\/opengraph-image/);
+    const file = await request.get(new URL(image!).pathname);
+    expect(file.headers()["content-type"]).toBe("image/png");
+    expect((await file.body()).length).toBeLessThan(300_000); // acima disso o WhatsApp pode não mostrar
+
+    const robots = await (await request.get("/robots.txt")).text();
+    for (const area of ["/aluno", "/personal", "/admin", "/api/"]) expect(robots).toContain(`Disallow: ${area}`);
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    expect(sitemap).toContain("/como-usar");
+    expect(sitemap).not.toMatch(/\/(aluno|personal|admin|convite)/);
+  });
 });

@@ -8,7 +8,7 @@ import { acceptInvite } from "./actions";
 import { firstName, formatDate } from "@/lib/format";
 import { StudentSignUpForm } from "./student-form";
 
-export const metadata: Metadata = { title: "Convite" };
+export const metadata: Metadata = { title: "Convite", robots: { index: false, follow: false } };
 
 const MOTIVOS: Record<string, string> = {
   usado: "Esse convite já foi usado.",

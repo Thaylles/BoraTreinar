@@ -72,8 +72,8 @@ export default function PersonalHome() {
         <ShortcutCard
           href="/personal/perfil"
           emoji="✨"
-          title="Sua marca no app dos alunos · PREMIUM"
-          sub="Coloque seu logo no topo do app dos seus alunos. Teste grátis por tempo limitado: experimente agora!"
+          title="Sua marca no app dos alunos"
+          sub="Coloque seu logo no topo do app dos seus alunos."
           className="border-2 border-ipe-500 bg-ipe-100/60 dark:bg-ipe-500/10"
         />
       ) : null}

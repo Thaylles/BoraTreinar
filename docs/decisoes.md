@@ -14,3 +14,4 @@ Uma linha por decisão: data, o que foi decidido e por quê. Mantido pelo `time-
 - 2026-12-27 · Ninguém paga o BoraTreinar, nem o Personal: sem página de preços. O financeiro do app é só o aluno pagando o Personal.
 - 2026-12-27 · Imagem do link no WhatsApp e nas redes: opção 2, verde "Bora treinar?". Textos dos e-mails de boas-vindas aprovados (Personal ao confirmar, Personal sem aluno após 2 dias, aluno ao entrar).
 - 2026-12-27 · Retrospectiva: story de calorias do ano (total com "(estimativa)", só com 5+ treinos com estimativa), comparado com cargas de celular, não com comida. Em tela baixa o story encolhe por igual (site, app e imagem de compartilhar).
+- 2026-12-27 · Sem "Premium": saíram o selo e o aviso "Teste grátis por tempo limitado" da marca do Personal (início e perfil, site e app). O envio do logo continua igual e é de todos os Personais.

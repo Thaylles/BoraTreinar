@@ -31,7 +31,7 @@ export function AppShell({
   canTrain?: boolean;
   /** Link do perfil (padrão: `${root}/perfil`). */
   profileHref?: string;
-  /** Marca do Personal (Premium): logo no lugar do BoraTreinar no app do aluno. */
+  /** Marca do Personal: logo no lugar do BoraTreinar no app do aluno. */
   brand?: { logoPath: string; name: string } | null;
   children: React.ReactNode;
 }) {

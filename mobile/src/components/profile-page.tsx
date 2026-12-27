@@ -213,24 +213,6 @@ function DirectoryToggle({ listed }: { listed: boolean }) {
   );
 }
 
-export function PremiumNotice() {
-  return (
-    <View>
-      <View className="flex-row flex-wrap items-center gap-2">
-        <Text className="font-display text-lg font-bold">✨ Sua marca no app</Text>
-        <View className="rounded-full bg-ipe-500 px-2.5 py-0.5">
-          <Text className="text-xs font-extrabold uppercase tracking-wide text-anil-900">Premium</Text>
-        </View>
-      </View>
-      <View className="mt-2 rounded-2xl bg-ipe-100 px-3 py-2 dark:bg-ipe-500/15">
-        <Text className="text-sm text-anil-900 dark:text-ipe-400">
-          <Text className="text-sm font-bold text-anil-900 dark:text-ipe-400">Teste grátis por tempo limitado.</Text> Este é um recurso da versão Premium e o acesso gratuito pode não ficar disponível por muito tempo. Aproveite para testar agora!
-        </Text>
-      </View>
-    </View>
-  );
-}
-
 /** "Meu perfil" (Personal, aluno e admin). */
 export function ProfileScreenBody({ profile }: { profile: Profile }) {
   return (
@@ -258,8 +240,8 @@ export function ProfileScreenBody({ profile }: { profile: Profile }) {
             <DirectoryToggle listed={profile.directory_listed} />
           </Card>
           <Card className="mt-6 border-2 border-ipe-500">
-            <PremiumNotice />
-            <Text className="mb-4 mt-3 text-sm">
+            <Text className="font-display text-lg font-bold">✨ Sua marca no app</Text>
+            <Text className="mb-4 mt-2 text-sm">
               Coloque o <Text className="text-sm font-bold">seu logo</Text> e o app dos seus alunos passa a mostrar a sua marca no topo de todas as telas, no lugar do logo do BoraTreinar. Seus alunos treinam com a cara da sua consultoria.
             </Text>
             <ImageUploader userId={profile.id} name={profile.full_name} path={profile.logo_path ?? null} kind="logo" />

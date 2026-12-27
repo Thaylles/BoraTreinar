@@ -41,7 +41,9 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Versão fixa: "latest" consulta a API do GitHub a cada execução e já falhou
+          # por limite de consultas. Atualize aqui quando quiser uma versão nova.
+          version: 3.8.0
 
       - name: Sobe o Supabase local (com todas as migrações)
         run: supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta

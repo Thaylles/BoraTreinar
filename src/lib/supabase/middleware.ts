@@ -9,6 +9,20 @@ export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
   if (!supabaseConfigured) return response;
 
+  const { pathname, search } = request.nextUrl;
+  const isProtected = PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const toLogin = () => {
+    const url = request.nextUrl.clone();
+    url.pathname = "/entrar";
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    return NextResponse.redirect(url);
+  };
+
+  // Sem cookie de sessão não há o que validar nem renovar: visitante na página pública segue direto
+  // (sem ida ao Supabase) e, na área logada, vai para "Entrar".
+  const hasSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+  if (!hasSession) return isProtected ? toLogin() : response;
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -35,12 +49,8 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname, search } = request.nextUrl;
-  if (!user && PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/entrar";
-    url.search = `?next=${encodeURIComponent(pathname + search)}`;
-    const redirect = NextResponse.redirect(url);
+  if (!user && isProtected) {
+    const redirect = toLogin();
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
     return redirect;
   }

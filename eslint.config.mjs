@@ -19,6 +19,11 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       "mobile/**",
+      // Gerados pelos testes de ponta a ponta e cópias de trabalho locais.
+      "playwright-report/**",
+      "test-results/**",
+      "blob-report/**",
+      ".claude/**",
     ],
   },
 ];

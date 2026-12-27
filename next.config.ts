@@ -6,6 +6,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Cabeçalhos de segurança em todas as páginas (sem mudar nada do que o usuário vê).
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+        ],
+      },
+      {
         // O navegador precisa sempre buscar a versão mais nova do service worker.
         source: "/sw.js",
         headers: [

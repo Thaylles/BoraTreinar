@@ -819,6 +819,31 @@ test("retrospectiva: datas, sequências, comparações e stories", async () => {
   assert.deepEqual(vazio.slides.map((s) => s.id), ["abertura", "aquecimento", "fim"]);
 });
 
+test("retrospectiva: story de calorias só com 5 ou mais treinos com estimativa", async () => {
+  const { buildRetro, retroDemo, phoneCharges } = await import("../retro.ts");
+  const comKcal = (kcal: { total: number; sessions: number } | null | undefined) => {
+    const raw = retroDemo("aluno", 2026);
+    raw.student!.kcal = kcal;
+    return buildRetro(raw).slides.find((s) => s.id === "calorias");
+  };
+
+  const slide = comKcal({ total: 3994, sessions: 19 })!;
+  assert.equal(slide.value, 3990); // arredonda só o total, para a dezena
+  assert.match(slide.quip, /235 vezes/); // 3990 ÷ 17 kcal por carga
+  assert.match(slide.unit!, /estimativa/); // nunca parece número medido
+  assert.match(slide.share, /3\.990 kcal/);
+
+  assert.ok(comKcal({ total: 900, sessions: 5 }));
+  assert.equal(comKcal({ total: 900, sessions: 4 }), undefined);
+  assert.equal(comKcal({ total: 0, sessions: 0 }), undefined);
+  assert.equal(comKcal(null), undefined);
+  assert.equal(comKcal(undefined), undefined); // servidor antigo: sem o campo
+  assert.equal(phoneCharges(18_400), 1082);
+
+  // O Personal não vê calorias de aluno nenhum (deixariam adivinhar o peso).
+  assert.ok(!buildRetro(retroDemo("personal", 2026)).slides.some((s) => s.id === "calorias"));
+});
+
 test("calorias do treino: estimativa por MET, peso e tempo (gasto ativo)", async () => {
   const { estimateCalories, caloriesLabel } = await import("../calories.ts");
   const forca = (n: number, done = true) => ({ name: "Supino reto com barra", cardio: false, sets: Array.from({ length: n }, () => ({ done })) });

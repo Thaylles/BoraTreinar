@@ -95,7 +95,7 @@ function Visual({ slide, t }: { slide: RetroSlide; t: Theme }) {
       </div>
     );
   if (v.kind === "stack") {
-    const shown = Math.min(v.count, 30);
+    const shown = Math.min(v.count, 24);
     const size = shown <= 8 ? 62 : shown <= 16 ? 50 : 42;
     return (
       <div aria-hidden className="flex h-full flex-col justify-end">
@@ -362,7 +362,25 @@ const bigSize = (text: string) => {
   return `min(${vw}vw, ${Math.round(vw * 4.6)}px)`;
 };
 
-function Slide({ slide, active, year }: { slide: RetroSlide; active: boolean; year: number }) {
+/** Espaço do topo (barras e botões) e do rodapé (Compartilhar), e a altura em que um story cabe inteiro. */
+const TOP = 80;
+const BOTTOM = 120;
+const CONTENT_H = 630;
+
+/** Em tela baixa (celular pequeno, barras do navegador) o story encolhe por igual, sem cobrir texto nem botão. */
+function useFitScale(box: React.RefObject<HTMLElement | null>) {
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setScale(Math.min(1, Math.max(0.5, (el.clientHeight - TOP - BOTTOM) / CONTENT_H))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [box]);
+  return scale;
+}
+
+function Slide({ slide, active, year, scale }: { slide: RetroSlide; active: boolean; year: number; scale: number }) {
   const t = RETRO_THEMES[slide.theme];
   const n = useCountUp(slide.value, active);
   const ribbon = `${slide.ribbon ?? `BORA TREINAR ${year}`} ★ `.repeat(8);
@@ -382,35 +400,41 @@ function Slide({ slide, active, year }: { slide: RetroSlide; active: boolean; ye
       <div aria-hidden className="retro-float absolute -bottom-10 -left-16 size-52 rounded-full opacity-20" style={{ background: t.blob, animationDelay: "-3s" }} />
       {slide.theme === "festa" && <Confetti />}
 
-      <div key={active ? "on" : "off"} className="relative flex h-full flex-col px-6 pb-28 pt-20">
-        <p className="retro-up text-2xl font-bold leading-tight" style={{ color: t.soft }}>
-          {slide.lead}
-        </p>
-        {slide.value != null ? (
-          <div className="retro-pop mt-1" style={{ animationDelay: "0.15s" }}>
-            <p className="retro-punch font-display font-extrabold leading-[0.95] tabular-nums" style={{ color: t.accent, fontSize: bigSize(retroNumber(slide.value)) }}>
-              {retroNumber(n)}
-            </p>
-            {slide.unit && <p className="font-display text-[clamp(30px,10vw,44px)] font-extrabold leading-[1.05]">{slide.unit}</p>}
-          </div>
-        ) : (
-          slide.title && (
-            <p className="retro-pop mt-1 font-display font-extrabold leading-[1]" style={{ color: t.accent, fontSize: titleSize, animationDelay: "0.15s" }}>
-              {slide.title}
-            </p>
-          )
-        )}
-        <p className="retro-up mt-4 text-[22px] font-semibold leading-snug" style={{ animationDelay: "0.9s" }}>
-          {slide.quip}
-        </p>
-        {/* Faixa correndo, entre o texto e a ilustração */}
-        <div aria-hidden className="retro-up pointer-events-none relative z-10 -mx-10 mt-5 -rotate-[5deg] overflow-hidden py-1.5 shadow-lg" style={{ background: t.accent, animationDelay: "0.6s" }}>
-          <p className="retro-marquee whitespace-nowrap font-display text-xl font-extrabold tracking-wide" style={{ color: t.from }}>
-            {ribbon}
-            {ribbon}
+      <div className="relative h-full px-6" style={{ paddingTop: TOP, paddingBottom: BOTTOM }}>
+        <div
+          key={active ? "on" : "off"}
+          className="flex origin-top-left flex-col"
+          style={{ width: `${100 / scale}%`, height: `${100 / scale}%`, transform: scale < 1 ? `scale(${scale})` : undefined }}
+        >
+          <p className="retro-up text-2xl font-bold leading-tight" style={{ color: t.soft }}>
+            {slide.lead}
           </p>
+          {slide.value != null ? (
+            <div className="retro-pop mt-1" style={{ animationDelay: "0.15s" }}>
+              <p className="retro-punch font-display font-extrabold leading-[0.95] tabular-nums" style={{ color: t.accent, fontSize: bigSize(retroNumber(slide.value)) }}>
+                {retroNumber(n)}
+              </p>
+              {slide.unit && <p className="font-display text-[clamp(30px,10vw,44px)] font-extrabold leading-[1.05]">{slide.unit}</p>}
+            </div>
+          ) : (
+            slide.title && (
+              <p className="retro-pop mt-1 font-display font-extrabold leading-[1]" style={{ color: t.accent, fontSize: titleSize, animationDelay: "0.15s" }}>
+                {slide.title}
+              </p>
+            )
+          )}
+          <p className="retro-up mt-4 text-[22px] font-semibold leading-snug" style={{ animationDelay: "0.9s" }}>
+            {slide.quip}
+          </p>
+          {/* Faixa correndo, entre o texto e a ilustração */}
+          <div aria-hidden className="retro-up pointer-events-none relative z-10 -mx-10 mt-5 -rotate-[5deg] overflow-hidden py-1.5 shadow-lg" style={{ background: t.accent, animationDelay: "0.6s" }}>
+            <p className="retro-marquee whitespace-nowrap font-display text-xl font-extrabold tracking-wide" style={{ color: t.from }}>
+              {ribbon}
+              {ribbon}
+            </p>
+          </div>
+          <div className="relative mt-4 min-h-0 flex-1">{active && <Visual slide={slide} t={t} />}</div>
         </div>
-        <div className="relative mt-4 min-h-0 flex-1">{active && <Visual slide={slide} t={t} />}</div>
       </div>
     </div>
   );
@@ -423,6 +447,8 @@ export function RetroStories({ retro, exitHref }: { retro: Retro; exitHref: stri
   const [sharing, setSharing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const bar = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const scale = useFitScale(stage);
   const elapsed = useRef(0);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
@@ -517,11 +543,11 @@ export function RetroStories({ retro, exitHref }: { retro: Retro; exitHref: stri
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black" role="dialog" aria-label={`Retrospectiva ${retro.year}`}>
       <div className="relative h-full w-full max-w-[460px] overflow-hidden sm:h-[min(92vh,820px)] sm:rounded-3xl sm:shadow-2xl">
-        <div className="absolute inset-0 select-none" onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={() => holdTimer.current && clearTimeout(holdTimer.current)}>
+        <div ref={stage} className="absolute inset-0 select-none" onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={() => holdTimer.current && clearTimeout(holdTimer.current)}>
           {retro.slides.map((s, k) =>
             Math.abs(k - i) <= 1 ? (
               <div key={s.id} className="absolute inset-0 transition-opacity duration-300" style={{ opacity: k === i ? 1 : 0 }} aria-hidden={k !== i}>
-                <Slide slide={s} active={k === i} year={retro.year} />
+                <Slide slide={s} active={k === i} year={retro.year} scale={scale} />
               </div>
             ) : null,
           )}

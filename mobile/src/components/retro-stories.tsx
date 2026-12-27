@@ -619,11 +619,18 @@ function Track({ v, t, still }: { v: VisualOf<"track">; t: Theme; still?: boolea
 }
 
 /** Um story. `still`: versão parada (para virar imagem), `share`: com marca e hashtag no rodapé. */
+/** Altura em que um story cabe inteiro na tela; a imagem de compartilhar tem ainda o topo e o rodapé da marca. */
+const CONTENT_H = 660;
+const SHARE_H = 800;
+
 function Slide({ slide, still, share, height, year, topPad = 84, bottomPad = 120 }: { slide: RetroSlide; still?: boolean; share?: boolean; height: number; year: number; topPad?: number; bottomPad?: number }) {
   const t = RETRO_THEMES[slide.theme];
   const len = slide.title?.length ?? 0;
   const titleSize = len <= 5 ? 128 : len <= 10 ? 76 : 54;
   const mark = slide.value != null ? retroNumber(slide.value) : String(year);
+  // Em tela baixa o story encolhe por igual, sem cobrir texto nem botão (igual ao site).
+  const room = height - topPad - bottomPad;
+  const fit = room > 0 ? Math.min(1, Math.max(0.5, room / (share ? SHARE_H : CONTENT_H))) : 1;
   return (
     <View style={{ flex: 1, overflow: "hidden" }}>
       <LinearGradient colors={[t.from, t.to]} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={{ position: "absolute", inset: 0 }} />
@@ -649,63 +656,65 @@ function Slide({ slide, still, share, height, year, topPad = 84, bottomPad = 120
       ) : null}
 
       <View style={{ flex: 1, paddingHorizontal: 24, paddingTop: topPad, paddingBottom: bottomPad }}>
-        {share ? (
-          <View style={{ marginBottom: 18 }}>
-            <Text className="font-display text-lg font-extrabold" style={{ color: t.text }}>
-              BoraTreinar
-            </Text>
-            <Text className="text-xs font-semibold" style={{ color: t.soft }}>
-              Retrospectiva {year}
-            </Text>
-          </View>
-        ) : null}
-        <Enter still={still}>
-          <Text className="text-2xl font-bold" style={{ color: t.soft, lineHeight: 28 }}>
-            {slide.lead}
-          </Text>
-        </Enter>
-        {slide.value != null ? (
-          <Enter pop delay={150} still={still}>
-            <CountUp value={slide.value} still={still} style={{ color: t.accent, ...numberSize(retroNumber(slide.value)) }} />
-            {slide.unit ? (
-              <Text className="font-display font-extrabold" style={{ color: t.text, fontSize: 38, lineHeight: 42 }}>
-                {slide.unit}
+        <View style={fit < 1 ? { width: `${100 / fit}%`, height: room / fit, transform: [{ scale: fit }], transformOrigin: "top left" } : { flex: 1 }}>
+          {share ? (
+            <View style={{ marginBottom: 18 }}>
+              <Text className="font-display text-lg font-extrabold" style={{ color: t.text }}>
+                BoraTreinar
               </Text>
-            ) : null}
-          </Enter>
-        ) : slide.title ? (
-          <Enter pop delay={150} still={still} style={{ marginTop: 4 }}>
-            <Text
-              className="font-display font-extrabold"
-              style={{ color: t.accent, fontSize: titleSize, lineHeight: Math.round(titleSize * 1.04) }}
-              adjustsFontSizeToFit
-              numberOfLines={len <= 5 ? 1 : 3}
-            >
-              {slide.title}
+              <Text className="text-xs font-semibold" style={{ color: t.soft }}>
+                Retrospectiva {year}
+              </Text>
+            </View>
+          ) : null}
+          <Enter still={still}>
+            <Text className="text-2xl font-bold" style={{ color: t.soft, lineHeight: 28 }}>
+              {slide.lead}
             </Text>
           </Enter>
-        ) : null}
-        <Enter delay={900} still={still} style={{ marginTop: 14 }}>
-          <Text className="text-xl font-semibold" style={{ color: t.text, lineHeight: 27 }}>
-            {slide.quip}
-          </Text>
-        </Enter>
-        <Enter delay={600} still={still}>
-          <Ribbon text={slide.ribbon ?? `BORA TREINAR ${year}`} t={t} still={still} />
-        </Enter>
-        <View style={{ flex: 1, marginTop: 16 }}>
-          <Visual slide={slide} t={t} still={still} />
-        </View>
-        {share ? (
-          <View style={{ marginTop: 16 }}>
-            <Text className="font-display text-base font-extrabold" style={{ color: t.text }}>
-              #RetrospectivaBoraTreinar
+          {slide.value != null ? (
+            <Enter pop delay={150} still={still}>
+              <CountUp value={slide.value} still={still} style={{ color: t.accent, ...numberSize(retroNumber(slide.value)) }} />
+              {slide.unit ? (
+                <Text className="font-display font-extrabold" style={{ color: t.text, fontSize: 38, lineHeight: 42 }}>
+                  {slide.unit}
+                </Text>
+              ) : null}
+            </Enter>
+          ) : slide.title ? (
+            <Enter pop delay={150} still={still} style={{ marginTop: 4 }}>
+              <Text
+                className="font-display font-extrabold"
+                style={{ color: t.accent, fontSize: titleSize, lineHeight: Math.round(titleSize * 1.04) }}
+                adjustsFontSizeToFit
+                numberOfLines={len <= 5 ? 1 : 3}
+              >
+                {slide.title}
+              </Text>
+            </Enter>
+          ) : null}
+          <Enter delay={900} still={still} style={{ marginTop: 14 }}>
+            <Text className="text-xl font-semibold" style={{ color: t.text, lineHeight: 27 }}>
+              {slide.quip}
             </Text>
-            <Text className="text-xs font-semibold" style={{ color: t.soft }}>
-              Treine com o BoraTreinar 🇧🇷
-            </Text>
+          </Enter>
+          <Enter delay={600} still={still}>
+            <Ribbon text={slide.ribbon ?? `BORA TREINAR ${year}`} t={t} still={still} />
+          </Enter>
+          <View style={{ flex: 1, marginTop: 16 }}>
+            <Visual slide={slide} t={t} still={still} />
           </View>
-        ) : null}
+          {share ? (
+            <View style={{ marginTop: 16 }}>
+              <Text className="font-display text-base font-extrabold" style={{ color: t.text }}>
+                #RetrospectivaBoraTreinar
+              </Text>
+              <Text className="text-xs font-semibold" style={{ color: t.soft }}>
+                Treine com o BoraTreinar 🇧🇷
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </View>
     </View>
   );

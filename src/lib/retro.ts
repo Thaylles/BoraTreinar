@@ -3,6 +3,8 @@
  * (`year_review` no banco) e devolvem os stories, com os textos engraçados já prontos.
  */
 
+import { roundKcal } from "./calories.ts";
+
 export type RetroStudentRaw = {
   sessions: number;
   minutes: number;
@@ -42,6 +44,8 @@ export type RetroStudentRaw = {
   last?: { date: string; plan: string | null } | null;
   /** Aulas marcadas com o Personal no ano. */
   classes?: number;
+  /** Calorias ativas estimadas no ano e em quantos treinos (só os que têm pesagem recente). */
+  kcal?: { total: number; sessions: number } | null;
 };
 
 export type RetroPersonalRaw = {
@@ -211,6 +215,11 @@ export function loadCompare(kg: number): { emoji: string; count: number; text: s
   const count = Math.max(1, Math.floor(kg / pick.kg));
   return { emoji: pick.emoji, count, text: count === 1 ? pick.one : `${nf(count)} ${pick.many}` };
 }
+
+/** Uma carga completa de celular (bateria de 5.000 mAh a 3,85 V ≈ 19 Wh) em kcal. */
+const KCAL_PHONE_CHARGE = 17;
+/** Calorias comparadas com cargas de celular (nada de comida: treino não é castigo por comer). */
+export const phoneCharges = (kcal: number) => Math.round(kcal / KCAL_PHONE_CHARGE);
 
 const MONTHS_OF = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 /** "agosto de 2026" a partir de AAAA-MM-DD. */
@@ -600,6 +609,23 @@ function studentSlides(year: number, s: RetroStudentRaw, own: boolean): RetroSli
     });
   }
 
+  // Com poucos treinos estimados o total enganaria ("você gastou 40 kcal no ano").
+  if (s.kcal && s.kcal.sessions >= 5 && s.kcal.total > 0) {
+    const kcal = roundKcal(s.kcal.total);
+    const charges = phoneCharges(kcal);
+    out.push({
+      id: "calorias",
+      theme: "amarelo",
+      ribbon: "PURA ENERGIA",
+      lead: "Treinando, você gastou mais ou menos",
+      value: kcal,
+      unit: "kcal (estimativa)",
+      quip: `Dava pra carregar seu celular umas ${nf(charges)} vezes. 🔋`,
+      visual: { kind: "stack", emoji: "🔋", count: charges },
+      share: `Gastei umas ${nf(kcal)} kcal treinando em ${year}: dava pra carregar o celular ${nf(charges)} vezes! 🔋 ${tag}`,
+    });
+  }
+
   if (s.first && s.last && s.first.date !== s.last.date) {
     const d = daysBetween(s.first.date, s.last.date);
     out.push({
@@ -933,6 +959,7 @@ export function retroDemo(kind: "aluno" | "personal", year: number): RetroRaw {
     first: { date: `${year}-01-02`, plan: "Treino A" },
     last: { date: `${year}-12-22`, plan: "Treino C" },
     classes: 48,
+    kcal: { total: 31_240, sessions: 138 },
   };
   if (kind === "aluno") return { year, name: "Ana Souza", role: "aluno", student, personal: null };
   return {

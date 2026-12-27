@@ -84,3 +84,20 @@ export function estimateCalories(input: CalorieInput): CalorieEstimate | null {
 
 /** "≈ 240" ou "< 10" (treino curtinho). */
 export const caloriesLabel = (kcal: number) => (kcal < 10 ? "< 10" : `≈ ${kcal.toLocaleString("pt-BR")}`);
+
+/** Calorias de um período: total (sem arredondar) e quantos dos treinos têm estimativa. */
+export type EnergyTotal = { kcal: number; withEstimate: number; sessions: number };
+
+/** Soma as calorias guardadas de um conjunto de treinos. Treino sem estimativa não conta como zero. */
+export function energyTotal(sessionIds: string[], rows: { session_id: string; kcal: number }[]): EnergyTotal {
+  const byId = new Map(rows.map((r) => [r.session_id, r.kcal]));
+  const known = sessionIds.flatMap((id) => byId.get(id) ?? []);
+  return { kcal: known.reduce((a, k) => a + k, 0), withEstimate: known.length, sessions: sessionIds.length };
+}
+
+/** "em 3 de 4 treinos", quando falta estimativa em algum; null quando o total cobre todos. */
+export const energyCoverage = (e: EnergyTotal) => (e.withEstimate < e.sessions ? `em ${e.withEstimate} de ${e.sessions} treinos` : null);
+
+/** Só compara períodos em que todos os treinos têm estimativa: senão a diferença seria falsa. */
+export const energyComparable = (now: EnergyTotal, before: EnergyTotal) =>
+  before.sessions > 0 && now.withEstimate === now.sessions && before.withEstimate === before.sessions;

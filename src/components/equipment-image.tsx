@@ -41,6 +41,8 @@ export function EquipmentImage({
   fit?: "cover" | "contain";
 }) {
   const src = equipmentImageSrc(equipment);
+  // Miniatura (size-14, size-20): sem isto o w-full vence o tamanho pedido e a foto toma o cartão todo.
+  const shape = /(^|\s)size-/.test(className ?? "") ? "" : "aspect-[4/3] w-full";
   if (src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- imagens do Storage/estáticas, já comprimidas
@@ -48,7 +50,7 @@ export function EquipmentImage({
         src={src}
         alt={equipment.name}
         loading="lazy"
-        className={cn("aspect-[4/3] w-full", fit === "cover" ? "rounded-2xl bg-ipe-100 object-cover" : "bg-white object-contain", className)}
+        className={cn(shape, fit === "cover" ? "rounded-2xl bg-ipe-100 object-cover" : "bg-white object-contain", className)}
       />
     );
   }
@@ -58,7 +60,8 @@ export function EquipmentImage({
       role="img"
       aria-label={`${equipment.name} (sem foto)`}
       className={cn(
-        "flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 bg-anil-700/5 text-anil-700 dark:bg-white/5 dark:text-ipe-400",
+        "flex flex-col items-center justify-center gap-1 bg-anil-700/5 text-anil-700 dark:bg-white/5 dark:text-ipe-400",
+        shape,
         fit === "cover" && "rounded-2xl",
         className,
       )}

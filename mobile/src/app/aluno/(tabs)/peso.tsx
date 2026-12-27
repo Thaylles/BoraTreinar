@@ -20,7 +20,7 @@ function WeightSettingsForm({ visible, frequency }: { visible: boolean; frequenc
   const { state, pending, submit } = useFormAction("aluno/peso#saveWeightSettings");
   return (
     <View className="gap-4">
-      <Toggle value={v} onChange={setV} title="Meu Personal pode ver meu peso" sub="Desligado, o peso não aparece para nenhum Personal em nenhuma tela, gráfico ou relatório." />
+      <Toggle value={v} onChange={setV} title="Meu Personal pode ver meu peso" sub="Desligado, o peso e as calorias dos treinos não aparecem para nenhum Personal em nenhuma tela, gráfico ou relatório." />
       <View>
         <Text className="mb-2 font-semibold">Frequência de pesagem</Text>
         <Segmented

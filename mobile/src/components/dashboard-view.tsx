@@ -1,6 +1,7 @@
 import { Pressable, View } from "react-native";
 import { Link, type Href } from "expo-router";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Flame, Sparkles, Trophy } from "lucide-react-native";
+import { caloriesLabel, energyComparable, energyCoverage, roundKcal } from "@/lib/calories";
 import { formatKg, shiftPeriod, type ExerciseProgress, type PeriodKind, type Totals } from "@/lib/stats";
 import { mondayOf } from "@/lib/schedule";
 import type { loadDashboard } from "@/lib/dashboard-server";
@@ -84,7 +85,7 @@ export function DashboardView({
   weightHiddenText?: string;
 }) {
   const t = useTheme();
-  const { period, dashboard: d, names, today, weight } = data;
+  const { period, dashboard: d, names, today, weight, energy } = data;
   const isCurrent = today >= period.from && today <= period.to;
   const tt: Totals = d.totals;
   const p: Totals = d.prevTotals;
@@ -124,6 +125,17 @@ export function DashboardView({
         <StatCard label="Volume total" value={formatKg(tt.volume)} now={tt.volume} before={p.volume} unit=" kg" />
         <StatCard label="Séries feitas" value={String(tt.sets)} now={tt.sets} before={p.sets} />
         <StatCard label="Tempo treinando" value={`${Math.floor(tt.minutes / 60)}h${String(tt.minutes % 60).padStart(2, "0")}`} now={tt.minutes} before={p.minutes} unit=" min" />
+        {energy.now.withEstimate > 0 ? (
+          <Card className="w-full p-4">
+            <Text className="text-xs font-semibold text-muted">Calorias dos treinos (estimativa)</Text>
+            <Text className="font-display text-2xl font-extrabold leading-tight">{caloriesLabel(roundKcal(energy.now.kcal))} kcal</Text>
+            {energyComparable(energy.now, energy.before) ? (
+              <Compare now={roundKcal(energy.now.kcal)} before={roundKcal(energy.before.kcal)} unit=" kcal" />
+            ) : (
+              <Text className="text-xs text-muted">{energyCoverage(energy.now) ?? "sem período anterior para comparar"}</Text>
+            )}
+          </Card>
+        ) : null}
       </View>
       <Text className="-mt-3 text-xs text-muted">Comparação com a {prevWord}. Volume = séries feitas × repetições × carga.</Text>
 

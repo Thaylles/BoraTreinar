@@ -5,7 +5,7 @@ export async function loadSession(sessionId: string) {
   const supabase = await createClient();
   const { data: session } = await supabase
     .from("workout_sessions")
-    .select("*, logger:profiles!workout_sessions_logged_by_fkey(full_name, role)")
+    .select("*, logger:profiles!workout_sessions_logged_by_fkey(full_name, role), energy:workout_session_energy(kcal)")
     .eq("id", sessionId)
     .maybeSingle();
   if (!session) return null;
@@ -22,19 +22,21 @@ export async function loadSession(sessionId: string) {
     if (!g) groups.push((g = { order: s.exercise_order, equipment: s.equipment, equipmentId: s.equipment_id, sets: [] }));
     g.sets.push(s);
   }
-  return { session, exercises: groups };
+  return { session, exercises: groups, kcal: session.energy?.kcal ?? null };
 }
 
 export async function listSessions(studentId: string, limit = 30) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("workout_sessions")
-    .select("id, plan_name, kind, started_at, duration_seconds, logged_by, student_id, effort, pain, sets:session_sets(done, is_pr)")
+    .select("id, plan_name, kind, started_at, duration_seconds, logged_by, student_id, effort, pain, sets:session_sets(done, is_pr), energy:workout_session_energy(kcal)")
     .eq("student_id", studentId)
     .order("started_at", { ascending: false })
     .limit(limit);
   return (data ?? []).map((s) => ({
     ...s,
+    /** Calorias estimadas. null: sem estimativa, ou quem olha não pode ver o peso do aluno. */
+    kcal: s.energy?.kcal ?? null,
     doneSets: s.sets.filter((x) => x.done).length,
     hasPr: s.sets.some((x) => x.is_pr),
     byInstructor: s.logged_by !== null && s.logged_by !== s.student_id,

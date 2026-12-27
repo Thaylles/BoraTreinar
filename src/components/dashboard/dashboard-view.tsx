@@ -6,6 +6,7 @@ import { WeeklyBars } from "./weekly-bars";
 import { formatKg, shiftPeriod, type ExerciseProgress, type PeriodKind, type Totals } from "@/lib/stats";
 import { mondayOf } from "@/lib/schedule";
 import type { loadDashboard } from "@/lib/dashboard-server";
+import { caloriesLabel, energyComparable, energyCoverage, roundKcal } from "@/lib/calories";
 import { cn } from "@/lib/cn";
 
 type Data = Awaited<ReturnType<typeof loadDashboard>>;
@@ -89,7 +90,7 @@ export function DashboardView({
   exerciseHref?: (equipmentId: string) => string;
   weightHiddenText?: string;
 }) {
-  const { period, dashboard: d, names, today, weight } = data;
+  const { period, dashboard: d, names, today, weight, energy } = data;
   const link = (kind: PeriodKind, ref: string) => `${basePath}?periodo=${kind}&ref=${ref}`;
   const isCurrent = today >= period.from && today <= period.to;
   const t: Totals = d.totals;
@@ -144,6 +145,17 @@ export function DashboardView({
         <StatCard label="Volume total" value={formatKg(t.volume)} now={t.volume} before={p.volume} unit=" kg" />
         <StatCard label="Séries feitas" value={String(t.sets)} now={t.sets} before={p.sets} />
         <StatCard label="Tempo treinando" value={`${Math.floor(t.minutes / 60)}h${String(t.minutes % 60).padStart(2, "0")}`} now={t.minutes} before={p.minutes} unit=" min" />
+        {energy.now.withEstimate > 0 && (
+          <Card className="col-span-2 p-4">
+            <p className="text-xs font-semibold text-muted">Calorias dos treinos (estimativa)</p>
+            <p className="font-display text-2xl font-extrabold leading-tight tabular-nums">{caloriesLabel(roundKcal(energy.now.kcal))} kcal</p>
+            {energyComparable(energy.now, energy.before) ? (
+              <Compare now={roundKcal(energy.now.kcal)} before={roundKcal(energy.before.kcal)} unit=" kcal" />
+            ) : (
+              <span className="text-xs text-muted">{energyCoverage(energy.now) ?? "sem período anterior para comparar"}</span>
+            )}
+          </Card>
+        )}
       </section>
       <p className="-mt-3 text-xs text-muted">Comparação com a {prevWord}. Volume = séries feitas × repetições × carga.</p>
 

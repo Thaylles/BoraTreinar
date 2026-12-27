@@ -14,7 +14,7 @@ export function WeightSettingsForm({ visible, frequency }: { visible: boolean; f
         <span>
           <span className="block font-semibold">Meu Personal pode ver meu peso</span>
           <span className="text-sm text-muted">
-            Desligado, o peso não aparece para nenhum Personal em nenhuma tela, gráfico ou relatório.
+            Desligado, o peso e as calorias dos treinos não aparecem para nenhum Personal em nenhuma tela, gráfico ou relatório.
           </span>
         </span>
         <input type="checkbox" name="weight_visible" defaultChecked={visible} className="peer sr-only" />

@@ -7,7 +7,7 @@ export default async function AlunoLayout({ children }: { children: React.ReactN
   const { profile } = await requireRole("aluno");
   // Personal no "Meu treino": só o que é do próprio treino (sem Personais/aulas de aluno).
   const coach = profile.role === "personal";
-  // Marca do Personal (Premium): o aluno vê o logo de quem o acompanha. Sem a migração, segue o logo padrão.
+  // Marca do Personal: o aluno vê o logo de quem o acompanha. Sem a migração, segue o logo padrão.
   const { data: brand } = coach ? { data: null } : await (await createClient()).rpc("my_personal_logo").maybeSingle();
   return (
     <AppShell

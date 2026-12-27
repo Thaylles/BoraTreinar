@@ -94,11 +94,8 @@ export default async function PersonalHome({ searchParams }: { searchParams: Pro
         >
           <span className="text-2xl" aria-hidden>✨</span>
           <span className="flex-1 text-sm">
-            <span className="block font-display text-base font-bold">
-              Sua marca no app dos alunos{" "}
-              <span className="ml-1 rounded-full bg-ipe-500 px-2 py-0.5 align-middle text-[10px] font-extrabold uppercase text-anil-900">Premium</span>
-            </span>
-            Coloque seu logo no topo do app dos seus alunos. <strong>Teste grátis por tempo limitado</strong>: experimente agora!
+            <span className="block font-display text-base font-bold">Sua marca no app dos alunos</span>
+            Coloque seu logo no topo do app dos seus alunos.
           </span>
           <ChevronRight className="size-5 text-muted" aria-hidden />
         </Link>

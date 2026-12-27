@@ -6,7 +6,7 @@ import { supabase } from "~/lib/supabase";
 export default function AlunoTabs() {
   const profile = useProfile();
   const coach = profile.role === "personal";
-  // Marca do Personal (Premium): o aluno vê o logo de quem o acompanha.
+  // Marca do Personal: o aluno vê o logo de quem o acompanha.
   const { data: brand } = useQuery({
     queryKey: ["my-personal-logo"],
     enabled: !coach,

@@ -100,7 +100,7 @@ export function welcomeEmail(kind: WelcomeKind, o: { fullName: string; appUrl: s
       button: coach
         ? { label: "Ver minha ficha", href: `${o.appUrl}/aluno#fichas` }
         : { label: "Escolher um treino pronto", href: `${o.appUrl}/aluno/treinos-prontos` },
-      footer: "Você recebeu este e-mail porque criou uma conta no BoraTreinar. Para o aluno, o BoraTreinar é de graça.",
+      footer: "Você recebeu este e-mail porque criou uma conta no BoraTreinar. O BoraTreinar é de graça.",
     }),
   };
 }

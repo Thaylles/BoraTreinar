@@ -857,3 +857,47 @@ test("calorias do treino: estimativa por MET, peso e tempo (gasto ativo)", async
   assert.equal(caloriesLabel(1250), "≈ 1.250");
   assert.equal(curto.walkMin, 0); // sem comparação para treino muito curto
 });
+
+// Os mesmos casos estão em supabase/tests/38_energia_treino.test.sql (a conta do banco em SQL).
+test("calorias: casos de referência iguais aos do banco (private.session_kcal)", async () => {
+  const { activeCalories, estimateCalories } = await import("../calories.ts");
+  const forca = (n: number) => ({ name: "Supino reto com barra", cardio: false, sets: Array.from({ length: n }, () => ({ done: true })) });
+  const banco = (input: Parameters<typeof activeCalories>[0]) => {
+    const raw = activeCalories(input);
+    return raw === null ? null : Math.round(raw);
+  };
+
+  // Musculação, 80 kg, 45 min, 12 séries: 2,5 × 80 × 0,75 h = 150.
+  assert.equal(banco({ weightKg: 80, durationSec: 45 * 60, exercises: [forca(12)] }), 150);
+  // Esteira 20 min a 8 km/h e 1%, 70 kg: ≈ 185,8 → o banco guarda 186, a tela mostra ≈ 190.
+  const esteira = { name: "Esteira", cardio: true, sets: [{ done: true, minutes: 20, speedKmh: 8, inclinePct: 1 }] };
+  assert.ok(Math.abs(activeCalories({ weightKg: 70, durationSec: 20 * 60, exercises: [esteira] })! - 185.78) < 0.01);
+  assert.equal(banco({ weightKg: 70, durationSec: 20 * 60, exercises: [esteira] }), 186);
+  assert.equal(estimateCalories({ weightKg: 70, durationSec: 20 * 60, exercises: [esteira] })!.kcal, 190);
+  // Bicicleta 15 min + 9 séries, 65 kg, 60 min: 94,25 + 121,875 ≈ 216,1 → 216.
+  const bike = { name: "Bicicleta ergométrica", cardio: true, sets: [{ done: true, minutes: 15 }] };
+  assert.equal(banco({ weightKg: 65, durationSec: 60 * 60, exercises: [bike, forca(9)] }), 216);
+  // Teto de 8 min por série: 90 kg, 120 min, 3 séries → conta 24 min = 90.
+  assert.equal(banco({ weightKg: 90, durationSec: 120 * 60, exercises: [forca(3)] }), 90);
+  // Caminhada na esteira (abaixo de 6,5 km/h): 5 km/h e 2%, 30 min, 75 kg ≈ 121,4 → 121.
+  const caminhada = { name: "Esteira", cardio: true, sets: [{ done: true, minutes: 30, speedKmh: 5, inclinePct: 2 }] };
+  assert.equal(banco({ weightKg: 75, durationSec: 30 * 60, exercises: [caminhada] }), 121);
+  // Nome com acento (Elíptico, MET 5): 4 × 60 × 10/60 = 40.
+  const eliptico = { name: "Elíptico", cardio: true, sets: [{ done: true, minutes: 10 }] };
+  assert.equal(banco({ weightKg: 60, durationSec: 10 * 60, exercises: [eliptico] }), 40);
+  // Sem peso: nada.
+  assert.equal(activeCalories({ weightKg: null, durationSec: 3600, exercises: [forca(10)] }), null);
+});
+
+test("roundKcal arredonda igual à tela e os totais só arredondam no final", async () => {
+  const { roundKcal, estimateCalories } = await import("../calories.ts");
+  assert.equal(roundKcal(7.4), 7);
+  assert.equal(roundKcal(9.6), 10);
+  assert.equal(roundKcal(186), 190);
+  assert.equal(roundKcal(184), 180);
+  // Somar os inteiros e arredondar no fim: 3 × 184 = 552 → 550 (arredondando cada um daria 540).
+  assert.equal(roundKcal(184 + 184 + 184), 550);
+  // estimateCalories continua mostrando o mesmo que antes.
+  const forca = { name: "Supino", cardio: false, sets: Array.from({ length: 10 }, () => ({ done: true })) };
+  assert.equal(estimateCalories({ weightKg: 72.5, durationSec: 3600, exercises: [forca] })!.kcal, roundKcal(181.25));
+});

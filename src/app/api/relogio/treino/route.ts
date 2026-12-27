@@ -14,6 +14,7 @@ export async function POST(req: Request) {
   if (error) return NextResponse.json({ error: friendlyError(error.message) }, { status: 400 });
   revalidatePath("/aluno", "layout");
   revalidatePath("/personal", "layout");
-  const r = data as { id: string; prs: string[] };
-  return NextResponse.json({ id: r.id, prs: r.prs ?? [] });
+  // kcal: calorias gravadas pelo banco (null sem pesagem recente). O relógio antigo ignora o campo.
+  const r = data as { id: string; prs: string[]; kcal?: number | null };
+  return NextResponse.json({ id: r.id, prs: r.prs ?? [], kcal: r.kcal ?? null });
 }

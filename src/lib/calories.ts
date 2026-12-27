@@ -4,6 +4,11 @@
  * equações do ACSM para caminhada e corrida na esteira (velocidade e inclinação).
  * É uma estimativa (erro típico de ±25%): a tela sempre mostra "≈" e diz que é estimativa.
  * Função pura, usada pelo site e pelo app.
+ *
+ * ATENÇÃO: o banco tem uma cópia desta conta em SQL (private.session_kcal, migração
+ * 20261227010000_energia_treino.sql), que grava as calorias de cada treino. Mudou aqui, mude lá
+ * também: os casos de referência do teste unitário e de supabase/tests/38_energia_treino.test.sql
+ * precisam continuar dando o mesmo resultado.
  */
 
 export type CalorieSet = { done: boolean; minutes?: number | null; speedKmh?: number | null; inclinePct?: number | null };
@@ -37,8 +42,10 @@ function cardioMet(name: string, set: CalorieSet): number {
   return 5.0;
 }
 
-/** Estima as calorias ativas do treino. Sem peso válido, devolve null (a tela pede o peso). */
-export function estimateCalories(input: { weightKg: number | null | undefined; durationSec: number; exercises: CalorieExercise[] }): CalorieEstimate | null {
+type CalorieInput = { weightKg: number | null | undefined; durationSec: number; exercises: CalorieExercise[] };
+
+/** Calorias ativas do treino, sem arredondar (o banco guarda este número arredondado para inteiro). null = sem peso válido ou nada feito. */
+export function activeCalories(input: CalorieInput): number | null {
   const kg = input.weightKg ?? 0;
   if (!(kg >= 25 && kg <= 300)) return null;
 
@@ -61,11 +68,18 @@ export function estimateCalories(input: { weightKg: number | null | undefined; d
   const totalMin = Math.max(0, input.durationSec) / 60;
   const strengthMin = strengthSets ? Math.min(Math.max(0, totalMin - cardioMin), strengthSets * MAX_MIN_PER_SET) : 0;
   const raw = cardioKcal + (MET_STRENGTH - 1) * kg * (strengthMin / 60);
-  if (raw <= 0) return null;
+  return raw > 0 ? raw : null;
+}
 
-  const kcal = raw >= 10 ? Math.round(raw / 10) * 10 : Math.round(raw);
-  const walk = raw / ((MET_WALK - 1) * kg / 60);
-  return { kcal, walkMin: walk >= 5 ? Math.round(walk / 5) * 5 : 0 };
+/** Arredondamento da tela: a partir de 10 kcal, para a dezena (186 → 190). Use também nos totais, só no final. */
+export const roundKcal = (n: number) => (n >= 10 ? Math.round(n / 10) * 10 : Math.round(n));
+
+/** Estima as calorias ativas do treino. Sem peso válido, devolve null (a tela pede o peso). */
+export function estimateCalories(input: CalorieInput): CalorieEstimate | null {
+  const raw = activeCalories(input);
+  if (raw === null) return null;
+  const walk = raw / ((MET_WALK - 1) * (input.weightKg as number) / 60);
+  return { kcal: roundKcal(raw), walkMin: walk >= 5 ? Math.round(walk / 5) * 5 : 0 };
 }
 
 /** "≈ 240" ou "< 10" (treino curtinho). */

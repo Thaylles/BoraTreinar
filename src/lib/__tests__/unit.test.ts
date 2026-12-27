@@ -914,6 +914,32 @@ test("calorias: casos de referência iguais aos do banco (private.session_kcal)"
   assert.equal(activeCalories({ weightKg: null, durationSec: 3600, exercises: [forca(10)] }), null);
 });
 
+test("Health Connect: calorias só vão quando nenhum outro app registrou o mesmo treino", async () => {
+  const { planCalories, toExportItem } = await import("../health-connect/shared.ts");
+  const at = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 27, h, m)).toISOString();
+  const item = { id: "t1", title: "Treino A", start: at(18), end: at(19), category: "musculacao" as const, distance_m: null, kcal: 186 };
+  // Sem outro app no horário: grava.
+  assert.deepEqual(planCalories([item], []), { write: [item], remove: [] });
+  // Outro app cobriu 30 de 60 min (50%): não grava, e tira o que já tinha ido.
+  assert.deepEqual(planCalories([item], [{ start: at(17, 30), end: at(18, 30) }]), { write: [], remove: ["t1"] });
+  // Só 20 min em comum: grava.
+  assert.equal(planCalories([item], [{ start: at(17), end: at(18, 20) }]).write.length, 1);
+  // Dois registros sobrepostos não contam em dobro (20 min juntos, não 40).
+  const twice = [{ start: at(18), end: at(18, 20) }, { start: at(18), end: at(18, 20) }];
+  assert.equal(planCalories([item], twice).write.length, 1);
+  // Dois trechos separados somam (20 + 20 = 40 min).
+  assert.equal(planCalories([item], [{ start: at(18), end: at(18, 20) }, { start: at(18, 40), end: at(19) }]).write.length, 0);
+  // Sem conseguir ler os outros apps, não dá para conferir: não grava nem apaga nada.
+  assert.deepEqual(planCalories([item], null), { write: [], remove: [] });
+  // Sem estimativa (sem peso, ou servidor antigo): não grava.
+  assert.deepEqual(planCalories([{ ...item, kcal: null }, { ...item, kcal: undefined }], []), { write: [], remove: [] });
+
+  const session = { id: "t1", plan_name: "Treino A", started_at: at(18), finished_at: at(19), sets: [{ done: true, distance_km: null, equipment: { name: "Supino", muscle_group: "peito" } }] };
+  assert.equal(toExportItem({ ...session, kcal: 186 })!.kcal, 186);
+  assert.equal(toExportItem({ ...session, kcal: 0 })!.kcal, null);
+  assert.equal(toExportItem(session)!.kcal, null);
+});
+
 test("calorias do período: treino sem estimativa não vira zero e não entra em comparação", async () => {
   const { energyTotal, energyCoverage, energyComparable } = await import("../calories.ts");
   const rows = [

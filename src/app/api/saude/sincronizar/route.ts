@@ -37,14 +37,14 @@ export async function POST(req: Request) {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const { data: sessions } = await db
     .from("workout_sessions")
-    .select("id, plan_name, started_at, finished_at, imported_from, sets:session_sets(done, distance_km, equipment:equipment!session_sets_equipment_id_fkey(name, muscle_group))")
+    .select("id, plan_name, started_at, finished_at, imported_from, sets:session_sets(done, distance_km, equipment:equipment!session_sets_equipment_id_fkey(name, muscle_group)), energy:workout_session_energy(kcal)")
     .eq("student_id", userId)
     .gte("started_at", since)
     .order("started_at")
     .limit(200);
   const exportItems = (sessions ?? [])
     .filter((s) => !s.imported_from)
-    .map((s) => toExportItem({ ...s, sets: s.sets as unknown as ExportSet[] }))
+    .map((s) => toExportItem({ ...s, sets: s.sets as unknown as ExportSet[], kcal: s.energy?.kcal }))
     .filter((x) => x !== null);
 
   await db

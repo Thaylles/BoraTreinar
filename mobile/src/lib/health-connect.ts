@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { HC_CATEGORIES, type ExportItem } from "@/lib/health-connect/shared";
+import { HC_CATEGORIES, planCalories, type ExportItem } from "@/lib/health-connect/shared";
 import { API_URL } from "./config";
 import { supabase } from "./supabase";
 
@@ -23,6 +23,7 @@ const PERMISSIONS = [
   { accessType: "write", recordType: "ExerciseSession" },
   { accessType: "read", recordType: "Distance" },
   { accessType: "write", recordType: "Distance" },
+  { accessType: "write", recordType: "ActiveCaloriesBurned" },
 ] as const;
 
 function category(type: number, T: HC["ExerciseType"]): string {
@@ -83,17 +84,18 @@ async function healthToken(): Promise<string | null> {
 }
 export const hasHealthToken = async () => !!(await healthToken());
 
-export type HcAccess = { read: boolean; write: boolean };
-/** O que o usuário liberou no Health Connect para o BoraTreinar (exercícios). */
+export type HcAccess = { read: boolean; write: boolean; calories: boolean };
+const NO_ACCESS: HcAccess = { read: false, write: false, calories: false };
+/** O que o usuário liberou no Health Connect para o BoraTreinar (exercícios e calorias). */
 export async function healthAccess(): Promise<HcAccess> {
   try {
     const { initialize, getGrantedPermissions } = hc();
-    if (!(await initialize())) return { read: false, write: false };
+    if (!(await initialize())) return NO_ACCESS;
     const g = await getGrantedPermissions();
-    const has = (accessType: string) => g.some((p) => p.recordType === "ExerciseSession" && p.accessType === accessType);
-    return { read: has("read"), write: has("write") };
+    const has = (accessType: string, recordType = "ExerciseSession") => g.some((p) => p.recordType === recordType && p.accessType === accessType);
+    return { read: has("read"), write: has("write"), calories: has("write", "ActiveCaloriesBurned") };
   } catch {
-    return { read: false, write: false };
+    return NO_ACCESS;
   }
 }
 
@@ -118,7 +120,7 @@ export async function connectHealth(): Promise<{ error?: string; permission?: bo
     const { initialize, requestPermission } = hc();
     if (!(await initialize())) return { error: "Health Connect indisponível neste celular." };
     access = await healthAccess();
-    if (!access.read || !access.write) {
+    if (!access.read || !access.write || !access.calories) {
       await requestPermission([...PERMISSIONS]);
       // Confere o que ficou liberado de verdade (a resposta da janela nem sempre traz tudo).
       access = await healthAccess();
@@ -246,6 +248,31 @@ async function writeWorkouts(out: ExportItem[]): Promise<WriteResult> {
   }
 }
 
+/**
+ * Calorias dos treinos: grava as que nenhum outro app registrou e tira as nossas quando outro app
+ * passou a cobrir o treino. Devolve o motivo se o Health Connect recusar; o treino em si já foi gravado.
+ */
+async function syncCalories(out: ExportItem[], others: { start: string; end: string }[] | null): Promise<string | null> {
+  const { insertRecords, deleteRecordsByUuids } = hc();
+  const recordId = (id: string) => `bt-kcal-${id}`;
+  const { write, remove } = planCalories(out, others);
+  if (remove.length) await deleteRecordsByUuids("ActiveCaloriesBurned", [], remove.map(recordId)).catch(() => null);
+  if (!write.length) return null;
+  const records = write.map((w) => ({
+    recordType: "ActiveCaloriesBurned" as const,
+    startTime: iso(w.start),
+    endTime: iso(w.end),
+    energy: { unit: "kilocalories" as const, value: w.kcal! },
+    metadata: { clientRecordId: recordId(w.id), clientRecordVersion: 1, recordingMethod: 3 },
+  }));
+  try {
+    await insertRecords(records);
+    return null;
+  } catch (e) {
+    return `Os treinos foram, mas o Health Connect recusou as calorias.${detail(e)}`;
+  }
+}
+
 /** Quantos treinos gravados pelo BoraTreinar estão no Health Connect (últimos 30 dias). */
 export async function countOwnWorkouts(): Promise<number | null> {
   try {
@@ -290,9 +317,11 @@ export async function syncHealth(): Promise<SyncResult> {
   if (!access.read && !access.write) return { error: "O BoraTreinar está sem permissão no Health Connect. Toque em Conectar de novo." };
   const warnings: string[] = [];
   let items: Awaited<ReturnType<typeof readActivities>> = [];
+  let readOk = false;
   if (access.read) {
     try {
       items = await readActivities();
+      readOk = true;
     } catch (e) {
       warnings.push(`Não deu para ler as atividades do Health Connect.${detail(e)}`);
     }
@@ -317,6 +346,8 @@ export async function syncHealth(): Promise<SyncResult> {
     try {
       const w = await writeWorkouts(out);
       exported = w.written;
+      const refused = access.calories ? await syncCalories(out, readOk ? items : null) : null;
+      if (refused) warnings.push(refused);
       if (w.failed) warnings.push(`O Health Connect recusou ${w.failed} de ${out.length} treino(s).${w.error ? ` (${w.error.slice(0, 140)})` : ""}`);
     } catch (e) {
       warnings.push(`Não deu para gravar os treinos no Health Connect.${detail(e)}`);

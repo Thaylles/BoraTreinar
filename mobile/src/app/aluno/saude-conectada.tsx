@@ -53,6 +53,8 @@ export default function SaudeConectada() {
   if (!q.data || status === null) return <Loading />;
   const connected = hasToken;
   const missing = connected && access && (!access.read || !access.write);
+  // Quem conectou antes das calorias existirem: os treinos seguem indo, só falta esta permissão.
+  const noCalories = connected && access && !missing && !access.calories;
   const last = q.data.tokens.filter((x) => x.last_sync_at).sort((a, b) => b.last_sync_at!.localeCompare(a.last_sync_at!))[0];
 
   async function sync() {
@@ -101,7 +103,8 @@ export default function SaudeConectada() {
       <Card className="mb-4 gap-2">
         <Text className="font-display text-lg font-bold">Como funciona</Text>
         <Li b="Entra no BoraTreinar:">corridas, caminhadas, pedal, natação e outros treinos registrados no Samsung Health, Google Fit, Fitbit ou no relógio (com tempo e distância). Contam na sua meta de cardio.</Li>
-        <Li b="Sai do BoraTreinar:">seus treinos vão para o Health Connect. Assim o GymRats (e outros apps) já contam o treino sem você registrar de novo.</Li>
+        <Li b="Sai do BoraTreinar:">seus treinos vão para o Health Connect, com as calorias estimadas. Assim o GymRats (e outros apps) já contam o treino sem você registrar de novo.</Li>
+        <Li b="Calorias sem repetir:">se o relógio ou outro app já registrou o mesmo horário, vale o registro dele e a nossa estimativa não vai.</Li>
         <Li b="Samsung Health:">ligue em Configurações → Health Connect a sincronização para os dados chegarem.</Li>
       </Card>
       {connected ? (
@@ -123,6 +126,11 @@ export default function SaudeConectada() {
             : !access.read
               ? "Falta a permissão de ler exercícios: corridas e pedais de outros apps não entram no BoraTreinar."
               : "Falta a permissão de gravar exercícios: seus treinos não vão para o Health Connect (nem para o GymRats)."}
+        </Alert>
+      ) : null}
+      {noCalories ? (
+        <Alert kind="info" className="mb-3">
+          Novidade: seus treinos já podem ir com as calorias. Toque em Liberar calorias e permita as “calorias ativas”.
         </Alert>
       ) : null}
       {msg?.error ? <Alert className="mb-3">{msg.error}</Alert> : msg?.ok ? <Alert kind="success" className="mb-3">{msg.ok}</Alert> : null}
@@ -149,14 +157,14 @@ export default function SaudeConectada() {
           </Button>
         ) : null}
         <Button variant={connected ? "ghost" : "primary"} size={connected ? "sm" : "lg"} icon={Smartphone} loading={busy === "connect"} disabled={status !== "ok" || !!busy} onPress={connect}>
-          {connected ? (missing ? "Liberar permissões" : "Conectar de novo") : "Conectar com o Health Connect"}
+          {connected ? (missing ? "Liberar permissões" : noCalories ? "Liberar calorias" : "Conectar de novo") : "Conectar com o Health Connect"}
         </Button>
         {connected && status === "ok" ? (
           <Button variant="ghost" size="sm" icon={Database} onPress={openHealthData}>
             Ver os dados no Health Connect
           </Button>
         ) : null}
-        {status === "ok" && (missing || msg?.permission) ? (
+        {status === "ok" && (missing || noCalories || msg?.permission) ? (
           <Button variant="ghost" size="sm" icon={Settings} onPress={openHealthSettings}>
             Abrir o Health Connect
           </Button>

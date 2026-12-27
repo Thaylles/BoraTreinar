@@ -45,8 +45,12 @@ export default async function SaudeConectadaPage({ searchParams }: { searchParam
             registrados no Samsung Health, Google Fit, Fitbit ou no relógio (com tempo e distância). Contam na sua meta de cardio.
           </li>
           <li>
-            <strong className="text-foreground">Sai do BoraTreinar:</strong> seus treinos vão para o Health Connect. Assim o{" "}
+            <strong className="text-foreground">Sai do BoraTreinar:</strong> seus treinos vão para o Health Connect, com as calorias estimadas. Assim o{" "}
             <strong className="text-foreground">GymRats</strong> (e outros apps) já contam o treino sem você registrar de novo.
+          </li>
+          <li>
+            <strong className="text-foreground">Calorias sem repetir:</strong> se o relógio ou outro app já registrou o mesmo horário, vale o
+            registro dele e a nossa estimativa não vai.
           </li>
           <li>Só no app Android do BoraTreinar, com o Health Connect instalado (já vem no Android 14 ou mais novo).</li>
           <li>

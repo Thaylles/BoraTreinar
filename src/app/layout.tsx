@@ -1,15 +1,44 @@
 import type { Metadata, Viewport } from "next";
-import { Baloo_2, Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { SwRegister } from "@/components/pwa/sw-register";
 import { ConnectionStatus } from "@/components/pwa/connection-status";
 import { appUrl } from "@/lib/env";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const baloo = Baloo_2({
-  variable: "--font-baloo",
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+/**
+ * Fontes guardadas em src/fonts (os mesmos arquivos do Google Fonts): o build não depende de baixar nada.
+ * Os arquivos "-ext" (acentos de outros idiomas) só são baixados pelo aparelho quando a página usa um deles;
+ * por isso vêm antes na lista do globals.css, limitados pelo unicode-range.
+ */
+const inter = localFont({ src: "../fonts/inter-latin.woff2", variable: "--font-inter", weight: "100 900" });
+const interExt = localFont({
+  src: "../fonts/inter-latin-ext.woff2",
+  variable: "--font-inter-ext",
+  weight: "100 900",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [
+    {
+      prop: "unicode-range",
+      value:
+        "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+    },
+  ],
+});
+const baloo = localFont({ src: "../fonts/baloo-2-latin.woff2", variable: "--font-baloo", weight: "600 800" });
+const balooExt = localFont({
+  src: "../fonts/baloo-2-latin-ext.woff2",
+  variable: "--font-baloo-ext",
+  weight: "600 800",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [
+    {
+      prop: "unicode-range",
+      value:
+        "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+    },
+  ],
 });
 
 /** Tamanhos de tela do iPhone (largura, altura em pontos, densidade) com imagem em /public/splash. */
@@ -56,7 +85,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="pt-BR">
-      <body className={`${inter.variable} ${baloo.variable} antialiased`}>
+      <body className={`${inter.variable} ${interExt.variable} ${baloo.variable} ${balooExt.variable} antialiased`}>
         <ConnectionStatus />
         {children}
         <SwRegister />

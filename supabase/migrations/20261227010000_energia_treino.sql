@@ -21,7 +21,7 @@ create index workout_session_energy_student_idx on public.workout_session_energy
 
 alter table public.workout_session_energy enable row level security;
 revoke all on public.workout_session_energy from anon;
-revoke insert, update, delete, truncate on public.workout_session_energy from authenticated;
+revoke insert, update, delete, truncate, references, trigger on public.workout_session_energy from authenticated;
 create policy "calorias: quem pode ver o peso" on public.workout_session_energy
   for select to authenticated using (public.can_view_weight(student_id));
 

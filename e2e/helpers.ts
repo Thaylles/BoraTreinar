@@ -43,22 +43,7 @@ export async function signUpPersonal(page: Page, name: string, email: string) {
   await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await page.getByRole("checkbox").check();
   await tap(page.getByRole("button", { name: /criar/i }));
-  // A conta é criada no servidor; se a tela não mostrar a resposta, o passo seguinte (abrir /personal) confere.
-  await settled(() => expect(page.getByText("Conta criada!")).toBeVisible({ timeout: SETTLE_MS }), async () => {});
-}
-
-/**
- * No site de produção, de vez em quando a tela não mostra a resposta de uma ação do servidor
- * (o servidor grava certo; recarregando, aparece). Acontece também com o código da main e está
- * registrado para investigar. Aqui o teste espera a tela; se ela não atualizar, recarrega e confere.
- */
-export const SETTLE_MS = 8000;
-export async function settled(check: () => Promise<unknown>, recover: () => Promise<unknown>) {
-  try {
-    await check();
-  } catch {
-    await recover();
-  }
+  await expect(page.getByText("Conta criada!")).toBeVisible();
 }
 
 /** Gera um convite pela tela e devolve o caminho do link (/convite/…). */
@@ -67,29 +52,14 @@ export async function generateInvite(page: Page, label: string) {
   await page.getByLabel("Para quem é? (opcional)").fill(label);
   await tap(page.getByRole("button", { name: "Gerar link de convite" }));
   const shown = page.locator("p.font-mono").first();
-  try {
-    await expect(shown).toContainText("/convite/", { timeout: SETTLE_MS });
-    return new URL((await shown.textContent())!.trim()).pathname;
-  } catch {
-    // O convite foi criado e aparece na lista: copia o link dali, como a pessoa faria.
-    await open(page, "/personal/convites");
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    await tap(page.locator("li", { hasText: label }).first().getByRole("button", { name: "Copiar link" }));
-    return new URL(await page.evaluate(() => navigator.clipboard.readText())).pathname;
-  }
+  await expect(shown).toContainText("/convite/");
+  return new URL((await shown.textContent())!.trim()).pathname;
 }
 
-/** Clica num link e confere o endereço; se a navegação não se completar, abre o mesmo endereço. */
+/** Clica num link e confere o endereço. */
 export async function follow(page: Page, link: Locator, url: RegExp) {
-  const href = await link.getAttribute("href");
   await tap(link);
-  await settled(
-    () => expect(page).toHaveURL(url, { timeout: SETTLE_MS }),
-    async () => {
-      await open(page, href!);
-      await expect(page).toHaveURL(url);
-    },
-  );
+  await expect(page).toHaveURL(url);
 }
 
 /** Data civil de São Paulo daqui a `days` dias (AAAA-MM-DD). */

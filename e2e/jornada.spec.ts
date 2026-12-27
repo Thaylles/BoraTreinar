@@ -87,6 +87,8 @@ test("aluno registra o peso, treina, marca as séries e finaliza", async ({ page
   }
   await expect(page.getByText(`${total}/${total} séries`)).toBeVisible();
 
+  // O robô termina em menos de 1 s, e treino de 0 s não tem calorias para estimar.
+  await page.waitForTimeout(1500);
   await tap(page.getByRole("button", { name: "Finalizar treino" }));
   await expect(page.getByText("Treino salvo. Mandou bem!")).toBeVisible();
   await expect(page.getByText("Séries feitas")).toBeVisible();

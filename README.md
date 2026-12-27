@@ -21,7 +21,7 @@ O padrão decorativo de fundo é inspirado no **calçadão de Copacabana** (onda
 
 ## Stack
 
-- **Next.js 15** (App Router) + **TypeScript** + **Tailwind CSS 4**
+- **Next.js 16** (App Router) + **TypeScript** + **Tailwind CSS 4**
 - **Supabase** (Postgres + Auth + Storage) com **RLS** em todas as tabelas
 - **Vercel** (deploy + Vercel Cron para o relatório de domingo)
 - **Resend** (e-mail transacional)

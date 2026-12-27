@@ -4,7 +4,7 @@ Simulam uma pessoa usando o site, no navegador:
 
 | Arquivo | O que testa |
 |---|---|
-| `inicio.spec.ts` | Página inicial (os dois caminhos levam ao cadastro certo), área protegida manda para "Entrar", senha errada mostra aviso |
+| `inicio.spec.ts` | Página inicial (os dois caminhos levam ao cadastro certo), área protegida manda para "Entrar", senha errada mostra aviso, imagem de prévia do link, robots e sitemap |
 | `jornada.spec.ts` | Personal cria a conta → gera convite → aluno entra pelo link → Personal monta a ficha → aluno registra o peso, treina e finaliza → o treino aparece no histórico do aluno e para o Personal |
 | `agenda.spec.ts` | Personal marca uma aula → aluno vê e pede troca de horário → Personal aceita → aluno vê o novo horário |
 

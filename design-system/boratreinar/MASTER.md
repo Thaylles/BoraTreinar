@@ -6,7 +6,7 @@ Fonte da verdade visual do site e do app. Gerado com a metodologia **UI UX Pro M
 
 ## Produto
 - **Tipo:** app de treino e de gestão de Personal (fitness, consumo + ferramenta de trabalho).
-- **Públicos:** Personal (paga, usa no trabalho, quer ganhar tempo) e Aluno (grátis, usa na academia, celular na mão, entre uma série e outra).
+- **Públicos:** Personal (grátis, usa no trabalho, quer ganhar tempo) e Aluno (grátis, usa na academia, celular na mão, entre uma série e outra).
 - **Contexto:** celular primeiro, uso rápido, às vezes com a mão suada e sem internet.
 
 ## Padrão de página (landing e páginas de venda)

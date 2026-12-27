@@ -3,6 +3,7 @@ import { Baloo_2, Inter } from "next/font/google";
 import "./globals.css";
 import { SwRegister } from "@/components/pwa/sw-register";
 import { ConnectionStatus } from "@/components/pwa/connection-status";
+import { appUrl } from "@/lib/env";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const baloo = Baloo_2({
@@ -18,6 +19,8 @@ const SPLASH: [number, number, number][] = [
 ];
 
 export const metadata: Metadata = {
+  // Endereço completo da imagem do link (src/app/opengraph-image.png) no WhatsApp e nas redes.
+  metadataBase: new URL(appUrl),
   title: {
     default: "BoraTreinar — bora treinar?",
     template: "%s · BoraTreinar",

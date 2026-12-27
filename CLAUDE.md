@@ -15,7 +15,7 @@ Site Next.js (`src/`, na Vercel), app Android em Expo (`mobile/`), relógio Wear
 ## Nunca
 
 - Segredo no repositório (chaves, senhas, keystore, `.env`). Chaves de API ficam só na Vercel.
-- Cobrar do aluno: o BoraTreinar é grátis para o aluno; quem paga é o Personal.
+- Cobrar pelo uso do app: ninguém paga o BoraTreinar, nem o aluno nem o Personal. O financeiro do app é só o aluno pagando o seu Personal. Nada de página de preços.
 - Commitar páginas de prévia ou arquivos de teste temporários.
 - Pular ou desligar teste para ficar verde.
 

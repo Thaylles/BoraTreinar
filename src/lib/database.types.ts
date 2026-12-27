@@ -395,6 +395,35 @@ export type Database = {
           },
         ];
       };
+      workout_session_energy: {
+        Row: {
+          /** Calorias ativas estimadas (inteiro), calculadas pelo banco ao salvar o treino. */
+          kcal: number;
+          /** Versão da conta usada (para recalcular um dia, se preciso). */
+          formula: number;
+          computed_at: string;
+          session_id: string;
+          student_id: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "workout_session_energy_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: true;
+            referencedRelation: "workout_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workout_session_energy_student_id_fkey";
+            columns: ["student_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       session_sets: {
         Row: {
           distance_km: number | null;

@@ -40,7 +40,14 @@ export async function GET() {
         .select("role, status, created_at, personal:profiles!personal_students_personal_id_fkey(full_name, email)")
         .eq(isStudent ? "student_id" : "personal_id", uid),
       isStudent
-        ? all((a, b) => supabase.from("workout_sessions").select("*").eq("student_id", uid).order("started_at").range(a, b))
+        ? all((a, b) =>
+            supabase
+              .from("workout_sessions")
+              .select("*, calorias_estimadas:workout_session_energy(kcal, calculado_em:computed_at)")
+              .eq("student_id", uid)
+              .order("started_at")
+              .range(a, b),
+          )
         : Promise.resolve([]),
       isStudent
         ? all((a, b) =>

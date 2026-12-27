@@ -14,17 +14,18 @@ import type { CatalogItem } from "@/components/plans/exercise-picker";
 import type { SwapOption } from "@/components/workout/workout-runner";
 
 export type SaveSessionResult =
-  | { ok: true; id: string; prs: string[]; duplicate: boolean }
+  // kcal: calorias que o banco gravou; null quando não há estimativa ou quem salvou não pode ver o peso.
+  | { ok: true; id: string; prs: string[]; duplicate: boolean; kcal: number | null }
   | { ok: false; error: string };
 
 export async function saveSession(payload: SessionPayload): Promise<SaveSessionResult> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("save_workout_session", { p: payload });
   if (error) return { ok: false, error: friendlyError(error.message) };
-  const r = data as { id: string; prs: string[]; duplicate: boolean };
+  const r = data as { id: string; prs: string[]; duplicate: boolean; kcal?: number | null };
   revalidatePath("/aluno", "layout");
   revalidatePath("/personal", "layout");
-  return { ok: true, id: r.id, prs: r.prs ?? [], duplicate: r.duplicate };
+  return { ok: true, id: r.id, prs: r.prs ?? [], duplicate: r.duplicate, kcal: r.kcal ?? null };
 }
 
 /** Aluno avalia o treino: esforço 1–5, dor e comentário (avisa o Personal se houver dor). */

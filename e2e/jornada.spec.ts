@@ -100,11 +100,16 @@ test("o treino aparece no histórico do aluno e para o Personal", async ({ page,
   await expect(page).toHaveURL(/\/aluno/);
   await open(page, "/aluno/historico");
   await expect(page.getByText("Treino A — Peito").first()).toBeVisible();
+  // O aluno vê as calorias que o banco guardou (treino curtinho: "< 10 kcal").
+  await expect(page.getByText(/kcal/).first()).toBeVisible();
 
   const coach = await asPersonal(browser);
   await open(coach, `/personal/alunos/${studentId}`);
   const session = coach.locator('a[href^="/personal/treinos/"]').first();
   await expect(session).toBeVisible();
   await tap(session);
+  await expect(coach.getByText("Séries feitas")).toBeVisible();
   await expect(coach.getByText("Treino A — Peito").first()).toBeVisible();
+  // O aluno não liberou o peso: as calorias deixariam adivinhar, então o Personal não vê.
+  await expect(coach.getByText(/kcal/)).toHaveCount(0);
 });

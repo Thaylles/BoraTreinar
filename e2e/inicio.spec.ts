@@ -5,7 +5,7 @@ test.describe("Página inicial e acesso", () => {
   test("mostra os dois caminhos e cada um leva ao cadastro certo", async ({ page }) => {
     await open(page, "/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("O Personal monta");
-    await expect(page.getByText("O aluno usa de graça.")).toBeVisible();
+    await expect(page.getByText("O BoraTreinar é de graça para o aluno e para o Personal.", { exact: true })).toBeVisible();
 
     await tap(page.getByRole("link", { name: /Sou Personal/ }).first());
     await expect(page).toHaveURL(/\/cadastro$/);

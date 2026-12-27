@@ -3,6 +3,7 @@ import { ChevronRight, Trophy, UserCheck } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import type { listSessions } from "@/lib/sessions-server";
 import { effortInfo } from "@/lib/effort";
+import { caloriesLabel, roundKcal } from "@/lib/calories";
 
 type Item = Awaited<ReturnType<typeof listSessions>>[number];
 
@@ -27,6 +28,7 @@ export function SessionList({ sessions, href }: { sessions: Item[]; href: (id: s
               </p>
               <p className="text-xs text-muted">
                 {formatDateTime(s.started_at)} · {Math.round(s.duration_seconds / 60)} min · {s.doneSets} séries
+                {s.kcal != null && ` · ${caloriesLabel(roundKcal(s.kcal))} kcal`}
               </p>
             </div>
             <ChevronRight className="size-5 text-muted" aria-hidden />

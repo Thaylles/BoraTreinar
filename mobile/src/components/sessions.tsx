@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { Link, type Href } from "expo-router";
 import { Check, ChevronRight, Clock, MessageCircle, Trash2, Trophy, UserCheck, X } from "lucide-react-native";
+import { caloriesLabel, roundKcal } from "@/lib/calories";
 import { cardioSetLine } from "@/lib/cardio";
 import { effortInfo } from "@/lib/effort";
 import { formatDateTime } from "@/lib/format";
@@ -41,6 +42,7 @@ export function SessionList({ sessions, href }: { sessions: Item[]; href: (id: s
               </View>
               <Text className="text-xs text-muted">
                 {formatDateTime(s.started_at)} · {Math.round(s.duration_seconds / 60)} min · {s.doneSets} séries
+                {s.kcal != null ? ` · ${caloriesLabel(roundKcal(s.kcal))} kcal` : ""}
               </Text>
             </View>
             <ChevronRight color={t.muted} size={20} />
@@ -55,7 +57,7 @@ const dur = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h${String(Math.f
 
 export function SessionDetail({ data, exerciseHref }: { data: Loaded; exerciseHref: (equipmentId: string) => Href }) {
   const t = useTheme();
-  const { session, exercises } = data;
+  const { session, exercises, kcal } = data;
   const allSets = exercises.flatMap((e) => e.sets);
   const done = allSets.filter((s) => s.done);
   const volume = done.reduce((acc, s) => acc + Number(s.load_kg) * s.reps, 0);
@@ -85,13 +87,14 @@ export function SessionDetail({ data, exerciseHref }: { data: Loaded; exerciseHr
         </View>
       </View>
 
-      <View className="mb-6 flex-row gap-3">
+      <View className="mb-6 flex-row flex-wrap justify-between gap-y-3">
         {[
           { label: "Exercícios", value: String(exercises.length) },
           { label: "Séries feitas", value: `${done.length}/${allSets.length}` },
           { label: "Volume", value: `${Math.round(volume).toLocaleString("pt-BR")} kg` },
+          ...(kcal != null ? [{ label: "kcal (estimativa)", value: caloriesLabel(roundKcal(kcal)) }] : []),
         ].map((s) => (
-          <View key={s.label} className="flex-1 items-center rounded-3xl border border-border bg-surface p-3">
+          <View key={s.label} className="items-center rounded-3xl border border-border bg-surface p-3" style={{ width: kcal != null ? "48.5%" : "31.5%" }}>
             <Text className="font-display text-xl font-extrabold">{s.value}</Text>
             <Text className="text-xs text-muted">{s.label}</Text>
           </View>

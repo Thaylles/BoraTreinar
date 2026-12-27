@@ -1,6 +1,7 @@
 import { Pressable, View } from "react-native";
 import { Link, router, useLocalSearchParams } from "expo-router";
 import { ChevronLeft, ChevronRight, Trophy } from "lucide-react-native";
+import { caloriesLabel, energyCoverage, energyTotal, roundKcal } from "@/lib/calories";
 import { monthShareText, monthSummary } from "@/lib/month-summary";
 import { addDays, addMonths, monthGrid } from "@/lib/schedule";
 import { formatKg, type SummarySession } from "@/lib/stats";
@@ -20,14 +21,17 @@ async function load(studentId: string, month: string, today: string) {
   const { data } = await supabase.rpc("training_summary", { p_student: studentId });
   const sessions = (data ?? []) as unknown as SummarySession[];
   const ids = sessions.filter((s) => s.date.startsWith(month)).map((s) => s.id);
-  const { data: cardioSets } = ids.length
-    ? await supabase.from("session_sets").select("duration_min, distance_km").in("session_id", ids).eq("done", true).not("duration_min", "is", null)
-    : { data: [] as { duration_min: number | null; distance_km: number | null }[] };
+  const [{ data: cardioSets }, { data: energyRows }] = ids.length
+    ? await Promise.all([
+        supabase.from("session_sets").select("duration_min, distance_km").in("session_id", ids).eq("done", true).not("duration_min", "is", null),
+        supabase.from("workout_session_energy").select("session_id, kcal").in("session_id", ids),
+      ])
+    : [{ data: [] as { duration_min: number | null; distance_km: number | null }[] }, { data: [] as { session_id: string; kcal: number }[] }];
   const cardio = (cardioSets ?? []).reduce((a, s) => ({ minutes: a.minutes + Number(s.duration_min ?? 0), km: a.km + Number(s.distance_km ?? 0) }), { minutes: 0, km: 0 });
   const summary = monthSummary(sessions, month, today, cardio);
   const prIds = summary.prs.map((p) => p.id);
   const { data: equipment } = prIds.length ? await supabase.from("equipment").select("id, name").in("id", prIds) : { data: [] as { id: string; name: string }[] };
-  return { summary, names: Object.fromEntries((equipment ?? []).map((e) => [e.id, e.name])) as Record<string, string>, first: sessions[0]?.date.slice(0, 7) };
+  return { summary, energy: energyTotal(ids, energyRows ?? []), names: Object.fromEntries((equipment ?? []).map((e) => [e.id, e.name])) as Record<string, string>, first: sessions[0]?.date.slice(0, 7) };
 }
 
 export default function ResumoMensal() {
@@ -40,7 +44,8 @@ export default function ResumoMensal() {
   const q = useData(["resumo", profile.id, month], () => load(profile.id, month, today), { placeholderData: (p) => p });
   const refresh = useRefresh(q);
   if (!q.data) return <Loading />;
-  const { summary, names, first } = q.data;
+  const { summary, energy, names, first } = q.data;
+  const coverage = energyCoverage(energy);
   const grid = monthGrid(month);
   const days = Array.from({ length: grid.days }, (_, i) => addDays(grid.start, i));
   const active = new Set(summary.activeDays);
@@ -97,6 +102,12 @@ export default function ResumoMensal() {
                 <Text className="font-display text-xl font-extrabold text-white">{s.value}</Text>
               </View>
             ))}
+            {energy.withEstimate > 0 ? (
+              <View className="w-full rounded-2xl bg-white/10 px-3 py-2">
+                <Text className="text-xs text-white/80">kcal gastas (estimativa{coverage ? `, ${coverage}` : ""})</Text>
+                <Text className="font-display text-xl font-extrabold text-white">{caloriesLabel(roundKcal(energy.kcal))}</Text>
+              </View>
+            ) : null}
           </View>
           {summary.cardio.minutes > 0 ? (
             <Text className="mt-3 text-sm font-semibold text-white">

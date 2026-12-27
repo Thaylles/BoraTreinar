@@ -6,13 +6,15 @@ import { formatDateTime } from "@/lib/format";
 import type { loadSession } from "@/lib/sessions-server";
 import { effortInfo } from "@/lib/effort";
 import { cardioSetLine } from "@/lib/cardio";
+import { caloriesLabel, roundKcal } from "@/lib/calories";
+import { cn } from "@/lib/cn";
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadSession>>>;
 
 const dur = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}` : `${Math.round(s / 60)} min`);
 
 export function SessionDetail({ data, exerciseHref }: { data: Loaded; exerciseHref: (equipmentId: string) => string }) {
-  const { session, exercises } = data;
+  const { session, exercises, kcal } = data;
   const allSets = exercises.flatMap((e) => e.sets);
   const done = allSets.filter((s) => s.done);
   const volume = done.reduce((acc, s) => acc + Number(s.load_kg) * s.reps, 0);
@@ -47,11 +49,12 @@ export function SessionDetail({ data, exerciseHref }: { data: Loaded; exerciseHr
         </p>
       </div>
 
-      <div className="mb-6 grid grid-cols-3 gap-3 text-center">
+      <div className={cn("mb-6 grid gap-3 text-center", kcal != null ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
         {[
           { label: "Exercícios", value: exercises.length },
           { label: "Séries feitas", value: `${done.length}/${allSets.length}` },
           { label: "Volume", value: `${Math.round(volume).toLocaleString("pt-BR")} kg` },
+          ...(kcal != null ? [{ label: "kcal (estimativa)", value: caloriesLabel(roundKcal(kcal)) }] : []),
         ].map((s) => (
           <div key={s.label} className="rounded-3xl border border-border bg-surface p-3">
             <p className="font-display text-xl font-extrabold">{s.value}</p>

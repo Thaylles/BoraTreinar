@@ -9,6 +9,7 @@ import { monthShareText, monthSummary } from "@/lib/month-summary";
 import { addDays, addMonths, monthGrid } from "@/lib/schedule";
 import { formatKg, type SummarySession } from "@/lib/stats";
 import { spDateKey } from "@/lib/week";
+import { caloriesLabel, energyCoverage, energyTotal, roundKcal } from "@/lib/calories";
 import { cn } from "@/lib/cn";
 
 export const metadata: Metadata = { title: "Resumo do mês" };
@@ -28,14 +29,19 @@ export default async function ResumoMensalPage({ searchParams }: { searchParams:
   });
   const sessions = (data ?? []) as unknown as SummarySession[];
   const ids = sessions.filter((s) => s.date.startsWith(month)).map((s) => s.id);
-  const { data: cardioSets } = ids.length
-    ? await supabase
-        .from("session_sets")
-        .select("duration_min, distance_km")
-        .in("session_id", ids)
-        .eq("done", true)
-        .not("duration_min", "is", null)
-    : { data: [] };
+  const [{ data: cardioSets }, { data: energyRows }] = ids.length
+    ? await Promise.all([
+        supabase
+          .from("session_sets")
+          .select("duration_min, distance_km")
+          .in("session_id", ids)
+          .eq("done", true)
+          .not("duration_min", "is", null),
+        supabase.from("workout_session_energy").select("session_id, kcal").in("session_id", ids),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const energy = energyTotal(ids, energyRows ?? []);
+  const coverage = energyCoverage(energy);
   const cardio = (cardioSets ?? []).reduce(
     (a, s) => ({
       minutes: a.minutes + Number(s.duration_min ?? 0),
@@ -115,6 +121,12 @@ export default async function ResumoMensalPage({ searchParams }: { searchParams:
               <dd className="font-display text-xl font-extrabold tabular-nums">{s.value}</dd>
             </div>
           ))}
+          {energy.withEstimate > 0 && (
+            <div className="col-span-2 rounded-2xl bg-white/12 px-3 py-2">
+              <dt className="text-xs text-white/80">kcal gastas (estimativa{coverage && `, ${coverage}`})</dt>
+              <dd className="font-display text-xl font-extrabold tabular-nums">{caloriesLabel(roundKcal(energy.kcal))}</dd>
+            </div>
+          )}
         </dl>
         {summary.cardio.minutes > 0 && (
           <p className="mt-3 text-sm font-semibold">

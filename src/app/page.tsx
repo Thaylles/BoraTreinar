@@ -74,7 +74,7 @@ const RELOGIO = [
 ];
 
 const FAQ: { id?: string; q: string; a: string }[] = [
-  { q: "O aluno paga alguma coisa?", a: "Não. O aluno usa o BoraTreinar de graça. Quem assina é o Personal." },
+  { q: "Preciso pagar para usar?", a: "Não. O BoraTreinar é de graça para o aluno e para o Personal. Se você tem um Personal, o valor das aulas é combinado e pago direto a ele." },
   { q: "Preciso ter um Personal para usar?", a: "Não. Crie sua conta, escolha um treino pronto do seu nível ou monte um treino livre. Quando quiser, procure um Personal na sua cidade." },
   { q: "Como o Personal recebe dos alunos?", a: "O Personal cadastra a chave Pix dele. O aluno vê a cobrança com QR Code e Pix copia e cola, paga e toca em \u201cJá paguei\u201d. O dinheiro vai direto para o Personal." },
   { q: "Como instalo o app Android?", a: "Toque em \u201cBaixar app Android\u201d, abra o arquivo e permita a instalação. Quando sair versão nova, o app avisa: é só instalar por cima." },
@@ -214,7 +214,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
       {/* ── Faixa ────────────────────────────────────────────── */}
       <div className="bg-anil-700 px-4 py-5 text-center text-white dark:bg-anil-900">
         <p className="font-display text-xl leading-snug font-bold text-balance sm:text-2xl">
-          O aluno usa <span className="text-ipe-500">de graça</span>. Quem assina é o Personal.
+          O BoraTreinar é <span className="text-ipe-500">de graça</span> para o aluno e para o Personal.
         </p>
       </div>
 

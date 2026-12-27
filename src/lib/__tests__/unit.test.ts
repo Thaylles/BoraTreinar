@@ -914,6 +914,27 @@ test("calorias: casos de referência iguais aos do banco (private.session_kcal)"
   assert.equal(activeCalories({ weightKg: null, durationSec: 3600, exercises: [forca(10)] }), null);
 });
 
+test("calorias do período: treino sem estimativa não vira zero e não entra em comparação", async () => {
+  const { energyTotal, energyCoverage, energyComparable } = await import("../calories.ts");
+  const rows = [
+    { session_id: "a", kcal: 186 },
+    { session_id: "b", kcal: 144 },
+    { session_id: "fora", kcal: 999 },
+  ];
+  const full = energyTotal(["a", "b"], rows);
+  assert.deepEqual(full, { kcal: 330, withEstimate: 2, sessions: 2 });
+  assert.equal(energyCoverage(full), null);
+  const partial = energyTotal(["a", "b", "sem-peso"], rows);
+  assert.deepEqual(partial, { kcal: 330, withEstimate: 2, sessions: 3 });
+  assert.equal(energyCoverage(partial), "em 2 de 3 treinos");
+  // Personal sem permissão para ver o peso: o banco não devolve linha nenhuma.
+  assert.equal(energyTotal(["a", "b"], []).withEstimate, 0);
+  assert.equal(energyComparable(full, energyTotal(["a"], rows)), true);
+  assert.equal(energyComparable(full, partial), false);
+  assert.equal(energyComparable(partial, full), false);
+  assert.equal(energyComparable(full, energyTotal([], rows)), false);
+});
+
 test("roundKcal arredonda igual à tela e os totais só arredondam no final", async () => {
   const { roundKcal, estimateCalories } = await import("../calories.ts");
   assert.equal(roundKcal(7.4), 7);

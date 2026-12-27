@@ -4,6 +4,9 @@ import { escapeHtml, sendEmail } from "@/lib/email";
 import { appUrl } from "@/lib/env";
 import { whatsappLink } from "@/lib/whatsapp";
 import { spDateKey } from "@/lib/week";
+import { sendWelcomeSweep } from "@/lib/welcome-server";
+
+export const maxDuration = 60;
 
 // Agendado no vercel.json: "0 10 * * *" (UTC) = 7h em America/Sao_Paulo.
 export async function GET(request: NextRequest) {
@@ -44,5 +47,7 @@ export async function GET(request: NextRequest) {
     if (await sendEmail(r.personal_email, `Hoje: ${items.length} ${items.length === 1 ? "aula" : "aulas"} — BoraTreinar`, html)) emails++;
   }
 
-  return NextResponse.json({ ok: true, date, personais: data?.length ?? 0, emails, lembretesInatividade: nudges ?? 0, lembretesPagamento: paymentReminders ?? 0 });
+  const boasVindas = await sendWelcomeSweep(admin);
+
+  return NextResponse.json({ ok: true, date, boasVindas, personais: data?.length ?? 0, emails, lembretesInatividade: nudges ?? 0, lembretesPagamento: paymentReminders ?? 0 });
 }

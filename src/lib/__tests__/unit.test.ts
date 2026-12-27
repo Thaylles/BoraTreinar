@@ -926,3 +926,47 @@ test("roundKcal arredonda igual à tela e os totais só arredondam no final", as
   const forca = { name: "Supino", cardio: false, sets: Array.from({ length: 10 }, () => ({ done: true })) };
   assert.equal(estimateCalories({ weightKg: 72.5, durationSec: 3600, exercises: [forca] })!.kcal, roundKcal(181.25));
 });
+
+test("boas-vindas: cada conta recebe o e-mail certo, uma vez só", async () => {
+  const { welcomeDue } = await import("../welcome-email.ts");
+  const created = "2027-01-10T12:00:00Z";
+  const at = (days: number) => Date.parse(created) + days * 86_400_000;
+  const base = { role: "personal", createdAt: created, confirmed: true, hasStudent: false, sent: [] as ("personal_d0" | "personal_d2" | "aluno_d0")[] };
+
+  assert.equal(welcomeDue(base, at(0)), "personal_d0");
+  assert.equal(welcomeDue({ ...base, role: "aluno" }, at(0)), "aluno_d0");
+  assert.equal(welcomeDue({ ...base, confirmed: false }, at(0)), null); // ainda não confirmou o e-mail
+  assert.equal(welcomeDue({ ...base, sent: ["personal_d0"] }, at(1)), null); // não manda o dia 0 duas vezes
+  assert.equal(welcomeDue({ ...base, role: "admin" }, at(0)), null);
+
+  const d0: typeof base = { ...base, sent: ["personal_d0"] };
+  assert.equal(welcomeDue(d0, at(2)), "personal_d2");
+  assert.equal(welcomeDue({ ...d0, hasStudent: true }, at(2)), null); // já tem aluno
+  assert.equal(welcomeDue({ ...base, sent: ["personal_d0", "personal_d2"] }, at(3)), null); // é o único lembrete
+  assert.equal(welcomeDue(d0, at(8)), null); // passou da hora
+  assert.equal(welcomeDue(base, at(2.5)), "personal_d0"); // o primeiro atrasou: um de cada vez
+  assert.equal(welcomeDue({ ...base, role: "aluno", sent: ["aluno_d0"] }, at(2)), null);
+
+  // Redefinir a senha meses depois não manda "bem-vindo", nem conta criada antes da estreia.
+  assert.equal(welcomeDue({ ...base, role: "aluno" }, at(90)), null);
+  assert.equal(welcomeDue({ ...base, createdAt: "2026-12-26T12:00:00Z" }, Date.parse("2026-12-27T12:00:00Z")), null);
+});
+
+test("boas-vindas: textos com links completos, nomes protegidos e sem cobrança", async () => {
+  const { welcomeEmail } = await import("../welcome-email.ts");
+  const o = { fullName: "Ana <b>Souza", appUrl: "https://app.exemplo" };
+  const convite = welcomeEmail("aluno_d0", { ...o, personalName: "Léo & Cia <script>" });
+  assert.match(convite.html, /Fala, Ana!/);
+  assert.match(convite.html, /Léo &amp; Cia &lt;script&gt;/);
+  assert.ok(!convite.html.includes("<script>"));
+  assert.match(convite.html, /href="https:\/\/app\.exemplo\/aluno#fichas"/);
+  assert.match(welcomeEmail("aluno_d0", o).html, /aluno\/treinos-prontos/); // sem Personal: outro caminho
+  assert.ok(!welcomeEmail("aluno_d0", o).html.includes("seu Personal,"));
+  assert.match(welcomeEmail("personal_d0", { ...o, fullName: "<img src=x>" }).html, /&lt;img/);
+  for (const kind of ["personal_d0", "personal_d2", "aluno_d0"] as const) {
+    const { subject, html } = welcomeEmail(kind, o);
+    assert.match(subject, / — BoraTreinar$/);
+    assert.ok(!/href="\//.test(html)); // link relativo não abre no e-mail
+    assert.ok(!/premium|mensalidade|assinatura/i.test(html));
+  }
+});

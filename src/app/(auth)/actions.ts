@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { homeFor, safeNext } from "@/lib/auth";
@@ -10,6 +11,7 @@ import { normalizePhoneBR } from "@/lib/phone";
 import { birthDateError } from "@/lib/age";
 import { spDateKey } from "@/lib/week";
 import { sendEmail } from "@/lib/email";
+import { sendWelcomeOnce } from "@/lib/welcome-server";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const MIN_PASSWORD = 8;
@@ -120,7 +122,7 @@ export async function signUpStudent(_: ActionState, fd: FormData): Promise<Actio
 
   // O aluno chega por convite do Personal: conta já confirmada, entra direto.
   const admin = createAdminClient();
-  const { error } = await admin.auth.admin.createUser({
+  const { data: created, error } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
@@ -132,6 +134,9 @@ export async function signUpStudent(_: ActionState, fd: FormData): Promise<Actio
     }
     return { error: friendlyError(error.message) };
   }
+
+  const userId = created.user.id;
+  after(() => sendWelcomeOnce(userId));
 
   const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
   if (loginError) redirect("/entrar");
@@ -195,6 +200,8 @@ export async function confirmEmailLink(fd: FormData) {
     redirect("/entrar?erro=link");
   }
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ type: type as "recovery", token_hash: tokenHash });
+  const { data, error } = await supabase.auth.verifyOtp({ type: type as "recovery", token_hash: tokenHash });
+  const userId = data.user?.id;
+  if (userId) after(() => sendWelcomeOnce(userId));
   redirect(error ? "/entrar?erro=link" : next);
 }

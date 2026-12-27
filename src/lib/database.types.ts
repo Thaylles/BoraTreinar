@@ -676,6 +676,12 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      onboarding_emails: {
+        Row: { user_id: string; kind: string; sent_at: string };
+        Insert: { user_id: string; kind: string; sent_at?: string };
+        Update: { sent_at?: string };
+        Relationships: [];
+      };
       weekly_reports: {
         Row: {
           ai_used: boolean;

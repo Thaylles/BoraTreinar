@@ -1,7 +1,8 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth";
+import { sendWelcomeOnce } from "@/lib/welcome-server";
 
 /**
  * Destino dos links de e-mail (confirmação de cadastro e recuperação de senha).
@@ -25,7 +26,10 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   let ok = false;
   if (code) {
-    ok = !(await supabase.auth.exchangeCodeForSession(code)).error;
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    ok = !error;
+    const userId = data.user?.id;
+    if (userId) after(() => sendWelcomeOnce(userId)); // depois da resposta: não atrasa a entrada
   }
 
   return NextResponse.redirect(new URL(ok ? next : "/entrar?erro=link", origin));

@@ -239,9 +239,9 @@ private fun App(store: Store, api: Api, keepScreenOn: (Boolean) -> Unit, vibrate
         scope.launch {
             val payload = w.toPayload()
             screen = try {
-                api.saveWorkout(payload)
+                val saved = api.saveWorkout(payload)
                 save(null)
-                Screen.Message("Treino salvo!", "${w.doneSets} séries registradas no BoraTreinar.", ok = true)
+                Screen.Message("Treino salvo!", savedText(w.doneSets, if (saved.isNull("kcal")) null else saved.optInt("kcal")), ok = true)
             } catch (e: ApiException) {
                 Screen.Message("Não salvou", e.message ?: "Tente de novo.", ok = false)
             } catch (e: Exception) {
@@ -1037,7 +1037,7 @@ private fun Confetti() {
 }
 
 @Composable
-private fun MessageScreen(title: String, text: String, ok: Boolean, onOk: () -> Unit) {
+internal fun MessageScreen(title: String, text: String, ok: Boolean, onOk: () -> Unit) {
     Centered {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (ok) Icon(BtIcons.Check, contentDescription = null, tint = VerdeClaro, modifier = Modifier.size(26.dp))

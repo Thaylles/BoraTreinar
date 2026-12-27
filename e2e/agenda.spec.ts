@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, open, personalWithStudent, SETTLE_MS, settled, spDate, tap } from "./helpers";
+import { login, open, personalWithStudent, spDate, tap } from "./helpers";
 
 /**
  * Agenda de aulas, do jeito que acontece na vida real:
@@ -19,8 +19,7 @@ test("Personal marca uma aula única para o aluno", async ({ browser, page }) =>
   await page.getByLabel("Data").fill(day);
   await page.getByLabel("Horário").fill("07:00");
   await tap(page.getByRole("button", { name: "Agendar aula" }));
-  // O próximo passo (o aluno vê a aula das 07:00) confere que a aula foi marcada.
-  await settled(() => expect(page.getByRole("status").or(page.getByText(/agendad/i)).first()).toBeVisible({ timeout: SETTLE_MS }), async () => {});
+  await expect(page.getByRole("status").or(page.getByText(/agendad/i)).first()).toBeVisible();
 });
 
 test("aluno vê a aula e pede troca de horário", async ({ page }) => {
@@ -33,8 +32,7 @@ test("aluno vê a aula e pede troca de horário", async ({ page }) => {
   await dialog.getByLabel("Horário").fill("08:00");
   await dialog.getByLabel(/Recado para o Personal/).fill("Tenho consulta às 7h");
   await tap(dialog.getByRole("button", { name: "Enviar pedido" }));
-  // O próximo passo (o Personal vê o pedido) confere que ele foi enviado.
-  await settled(() => expect(dialog).toBeHidden({ timeout: SETTLE_MS }), async () => {});
+  await expect(dialog).toBeHidden();
 });
 
 test("Personal aceita a troca e o aluno vê o novo horário", async ({ page, browser }) => {
@@ -44,13 +42,7 @@ test("Personal aceita a troca e o aluno vê o novo horário", async ({ page, bro
   await expect(page.getByText(/quer trocar a aula de/)).toBeVisible();
   await expect(page.getByText("Tenho consulta às 7h")).toBeVisible();
   await tap(page.getByRole("button", { name: "Aceitar e remarcar" }));
-  await settled(
-    () => expect(page.getByText(/quer trocar a aula de/)).toBeHidden({ timeout: SETTLE_MS }),
-    async () => {
-      await open(page, "/personal/agenda");
-      await expect(page.getByText(/quer trocar a aula de/)).toBeHidden();
-    },
-  );
+  await expect(page.getByText(/quer trocar a aula de/)).toBeHidden();
 
   const aluno = await (await browser.newContext()).newPage();
   await login(aluno, people.aluno.email);

@@ -138,8 +138,13 @@ begin
   if position(old_ok in src) = 0 or position(old_dup in src) = 0 then
     raise exception 'save_workout_session: trecho esperado não encontrado';
   end if;
+  -- O cálculo nunca pode impedir o treino de ser salvo: se der erro, salva sem calorias.
   dst := replace(src, old_ok,
-    'perform private.fill_session_energy(v_id);
+    'begin
+    perform private.fill_session_energy(v_id);
+  exception when others then
+    raise warning ''calorias do treino % não calculadas: %'', v_id, sqlerrm;
+  end;
   return jsonb_build_object(''id'', v_id, ''prs'', to_jsonb(v_prs), ''duplicate'', false,
                             ''kcal'', private.visible_session_kcal(v_id));');
   dst := replace(dst, old_dup,
